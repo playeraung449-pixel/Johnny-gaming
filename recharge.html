@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ငွေဖြည့်သွင်းရန် - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #050b14; --card: rgba(255,255,255,0.06); --border: rgba(255,255,255,0.12);
+      --blue: #00AEEF; --gold: #FFC107; --red: #DC3545; --green: #28A745;
+      --text: #ffffff; --text2: rgba(255,255,255,0.65);
+      --radius: 18px; --tr: 0.25s cubic-bezier(0.4,0,0.2,1);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top left, #0a192f, var(--bg));
+      color: var(--text); min-height: 100vh; padding: 16px 16px 100px;
+    }
+    .wrapper { max-width: 580px; margin: 0 auto; }
+    
+    .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+    .header h1 { font-size:1.3rem; font-weight:700; }
+    .back { background:var(--card); border:1px solid var(--border); width:38px; height:38px; border-radius:12px; color:var(--text); cursor:pointer; font-size:1rem; }
+    
+    .stepper { display:flex; justify-content:space-between; margin-bottom:28px; position:relative; }
+    .stepper::before { content:''; position:absolute; top:14px; left:10%; right:10%; height:2px; background:var(--border); z-index:0; }
+    .step { position:relative; z-index:1; text-align:center; width:33.33%; }
+    .step-circle { width:30px; height:30px; border-radius:50%; background:var(--card); border:2px solid var(--border); color:var(--text2); margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-weight:700; transition:all var(--tr); }
+    .step.active .step-circle { background:var(--blue); border-color:var(--blue); color:#000; box-shadow:0 0 12px rgba(0,174,239,0.5); }
+    .step.done .step-circle { background:var(--green); border-color:var(--green); color:#fff; }
+    .step-label { font-size:0.75rem; color:var(--text2); }
+
+    .alert-box {
+      background: linear-gradient(135deg, rgba(220,53,69,0.15), rgba(220,53,69,0.03));
+      border: 1px solid rgba(220,53,69,0.35);
+      border-radius: var(--radius); padding: 16px;
+      display: flex; align-items: flex-start; gap: 14px;
+      margin-bottom: 20px; position: relative; overflow: hidden;
+    }
+    .alert-box::before {
+      content:''; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(220,53,69,0.1), transparent);
+      animation: shimmer 2s infinite;
+    }
+    @keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+    .alert-icon { background:rgba(220,53,69,0.2); color:var(--red); width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0; }
+    .alert-content h3 { font-size:1rem; font-weight:700; margin-bottom:4px; }
+    .alert-content p { font-size:0.9rem; color:var(--text2); line-height:1.5; }
+    .info-card { background:var(--card); border:1px solid var(--border); border-radius:14px; margin-bottom:14px; overflow:hidden; transition:all var(--tr); }
+    .info-header { padding:14px 16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:500; }
+    .info-header i { transition:transform var(--tr); color:var(--blue); }
+    .info-card.open .info-header i { transform:rotate(180deg); }
+    .info-body { max-height:0; overflow:hidden; transition:max-height 0.3s ease; padding:0 16px; color:var(--text2); font-size:0.9rem; line-height:1.6; }
+    .info-card.open .info-body { max-height:150px; padding-bottom:14px; }
+
+    .confirm-section { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px; margin:20px 0; }
+    .confirm-section h3 { font-size:1.1rem; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+    .check-item { display:flex; align-items:center; gap:12px; padding:10px 0; cursor:pointer; user-select:none; }
+    .check-item input { display:none; }
+    .check-box { width:22px; height:22px; border:2px solid var(--border); border-radius:6px; display:flex; align-items:center; justify-content:center; transition:all var(--tr); flex-shrink:0; }
+    .check-item input:checked + .check-box { background:var(--blue); border-color:var(--blue); }
+    .check-item input:checked + .check-box::after { content:'✓'; color:#000; font-size:0.8rem; font-weight:700; }
+    .check-text { font-size:0.9rem; color:var(--text2); }
+    .check-text a { color:var(--blue); text-decoration:underline; }
+
+    /* ✅ ခလုတ် Disabled/Enabled ပုံစံ */
+    .cta-btn {
+      width:100%; padding:16px; border:none; border-radius:14px;
+      font-size:1rem; font-weight:700; cursor:pointer;
+      background: linear-gradient(135deg, var(--gold), #FFD700);
+      color:#000; transition:all var(--tr); position:relative; overflow:hidden;
+      margin-top: 10px; opacity: 0.4; filter: grayscale(1); pointer-events: none;
+    }
+    .cta-btn.ready {
+      opacity: 1; filter: grayscale(0); pointer-events: auto;
+      box-shadow: 0 8px 20px rgba(255,193,7,0.25);
+    }
+    .cta-btn.ready:hover { transform:translateY(-2px); box-shadow:0 12px 25px rgba(255,193,7,0.35); }
+    .cta-btn.ready:active { transform:scale(0.98); }
+
+    .toast-box { position:fixed; top:20px; right:20px; z-index:9999; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+    .toast { padding:12px 16px; background:var(--card); border-left:4px solid var(--blue); border-radius:10px; animation:slideIn 0.3s, fadeOut 0.3s 2.5s forwards; pointer-events:auto; backdrop-filter:blur(10px); }
+    .toast.success { border-left-color:var(--green); } .toast.error { border-left-color:var(--red); }
+    @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes fadeOut { to{opacity:0;transform:translateX(100%)} }
+
+    .nav { position:fixed; bottom:0; left:0; right:0; display:flex; justify-content:space-around; padding:12px 0; background:rgba(5,11,20,0.9); backdrop-filter:blur(20px); border-top:1px solid var(--border); z-index:100; }
+    .nav a { display:flex; flex-direction:column; align-items:center; color:var(--text2); text-decoration:none; font-size:0.7rem; transition:color var(--tr); }
+    .nav a.active, .nav a:hover { color:var(--blue); }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <header class="header">
+      <h1><i class="fas fa-wallet" style="color:var(--gold);margin-right:8px;"></i>ငွေဖြည့်ရန်</h1>
+      <button class="back" onclick="history.back()" aria-label="နောက်သို့"><i class="fas fa-arrow-left"></i></button>
+    </header>
+    <div class="stepper">
+      <div class="step done"><div class="step-circle"><i class="fas fa-check" style="font-size:0.7rem;"></i></div><div class="step-label">ဂိမ်းရွေး</div></div>
+      <div class="step active"><div class="step-circle">2</div><div class="step-label">စည်းမျဉ်း</div></div>
+      <div class="step"><div class="step-circle">3</div><div class="step-label">ငွေပေး</div></div>
+    </div>
+
+    <div class="alert-box">
+      <div class="alert-icon"><i class="fas fa-ban"></i></div>
+      <div class="alert-content">
+        <h3>🚫 အတုအယောင် ငွေလွှဲပြေစာ မတင်ပါနှင့်</h3>
+        <p>ငွေလွှဲပြေစာအတုဖြင့် ငွေဖြည့်သော user များ အကောင့် ချက်ချင်း BAN ခံရနိုင်ပြီး ငွေကြေး ပြန်လည်ပေးအပ်ခြင်း မပြုလုပ်တော့ပါ။</p>
+      </div>
+    </div>
+
+    <div class="info-card" id="acc1">
+      <div class="info-header" onclick="toggleAcc('acc1')"><span><i class="fas fa-clock" style="color:var(--gold);margin-right:8px;"></i>လုပ်ဆောင်ချိန် & စည်းမျဉ်း</span><i class="fas fa-chevron-down"></i></div>
+      <div class="info-body">• တိုက်ရိုက်တိုပ်အပ်: ၅-၁၅ မိနစ်<br>• Premium/အထူးပက်ကေ့ဂျ်: ၃၀ မိနစ်အထိ<br>• ID မှားယွင်းမှုအတွက် တာဝန်ယူမှု မရှိပါ</div>
+    </div>
+
+    <div class="info-card" id="acc2">
+      <div class="info-header" onclick="toggleAcc('acc2')"><span><i class="fas fa-shield-alt" style="color:var(--blue);margin-right:8px;"></i>လုံခြုံရေး အချက်များ</span><i class="fas fa-chevron-down"></i></div>
+      <div class="info-body">• OTP/Skwd ဘယ်သူ့ကိုမှ မပေးပါနှင့်<br>• တရားဝင် KPay/Wave အကောင့်များသာ အသုံးပြုသည်<br>• မသင့်တော်သော လုပ်ဆောင်ချက်များကို စောင့်ကြည့်စစ်ဆေးသည်</div>
+    </div>
+
+    <div class="confirm-section">
+      <h3><i class="fas fa-handshake" style="color:var(--green)"></i> လုပ်ဆောင်ချက် အတည်ပြုရန်</h3>
+      <label class="check-item">
+        <input type="checkbox" id="chk1">
+        <div class="check-box"></div>
+        <span class="check-text">အထက်ပါ သတိပေးချက်များကို ဖတ်ရှုနားလည်ပြီး Player ID မှန်ကန်ကြောင်း အတည်ပြုပါသည်။</span>
+      </label>
+      <label class="check-item">
+        <input type="checkbox" id="chk2">
+        <div class="check-box"></div>
+        <span class="check-text"><a href="guide.html">အသုံးပြုမှု စည်းကမ်း</a> နှင့် <a href="guide.html">မူဝါဒများ</a> ကို လက်ခံပါသည်။</span>
+      </label>
+    </div>
+
+    <button class="cta-btn" id="proceedBtn" disabled>သတ်မှတ်ချက်များ အတည်ပြုပါ</button>
+  </div>
+
+  <div class="toast-box" id="toasts"></div>
+
+  <nav class="nav">
+    <a href="index.html"><i class="fas fa-home"></i>ပင်မ</a>
+    <a href="message.html"><i class="fas fa-bell"></i>အသိပေး</a>
+    <a href="history.html"><i class="fas fa-history"></i>မှတ်တမ်း</a>
+    <a href="orders.html" class="active"><i class="fas fa-receipt"></i>အော်ဒါ</a>
+  </nav>
+  <script type="module">
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 🔘 Checkbox & Button Elements
+    const chk1 = document.getElementById('chk1');
+    const chk2 = document.getElementById('chk2');
+    const proceedBtn = document.getElementById('proceedBtn');
+
+    // ✅ နှစ်ခုလုံး ခြစ်/မခြစ် စစ်ဆေးပြီး ခလုတ်အခြေအနေ ပြောင်းခြင်း
+    function updateButtonState() {
+      const isReady = chk1.checked && chk2.checked;
+      proceedBtn.disabled = !isReady;
+      
+      if (isReady) {
+        proceedBtn.classList.add('ready');
+        proceedBtn.innerHTML = 'ငွေပေးချေမှု စာမျက်နှာသို့ ဆက်လက်ရန် →';
+      } else {
+        proceedBtn.classList.remove('ready');
+        proceedBtn.innerHTML = 'သတ်မှတ်ချက်များ အတည်ပြုပါ';
+      }
+    }
+
+    // Change ဖြစ်တိုင်း စစ်ဆေး
+    chk1.addEventListener('change', updateButtonState);
+    chk2.addEventListener('change', updateButtonState);
+    
+    // စဖွင့်ဖွင့်ချင်း အခြေအနေစစ်
+    updateButtonState();
+
+    // ခလုတ်နှိပ်ရင် redirect
+    proceedBtn.addEventListener('click', () => {
+      if (!proceedBtn.disabled) {
+        window.location.href = 'payment_methods.html';
+      }
+    });
+
+    // 🔄 Accordion Toggle
+    window.toggleAcc = (id) => document.getElementById(id).classList.toggle('open');
+  </script>
+</body>
+</html>

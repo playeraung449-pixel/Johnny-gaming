@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ကိုယ်ရေးရာဇဝင် - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-start: #0a192f; --bg-end: #020c1b;
+      --primary: #00AEEF; --secondary: #FFC107;
+      --success: #28A745; --danger: #DC3545; --warning: #FF9800;
+      --glass: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.12);
+      --text: #ffffff; --text-muted: rgba(255,255,255,0.65);
+      --radius: 18px; --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+      --shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      color: var(--text); min-height: 100vh; padding-bottom: 80px;
+    }
+
+    /* 🔝 Header */
+    .header {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: rgba(10,25,47,0.95); backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 100;
+    }
+    .back-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text); text-decoration: none; cursor: pointer;
+      transition: all var(--transition);
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.15); transform: translateX(-2px); }
+    .header-title { flex: 1; }
+    .header-title h1 { font-size: 1.1rem; font-weight: 700; }
+    .header-title p { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* 🪟 Glass Card */
+    .glass {
+      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow); transition: transform var(--transition);
+    }
+    .glass:active { transform: scale(0.98); }
+    /* 👤 Profile Section */
+    .profile-section { padding: 20px 16px; text-align: center; }
+    .avatar-wrapper {
+      position: relative; width: 120px; height: 120px; margin: 0 auto 16px;
+    }
+    .avatar {
+      width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+      border: 4px solid var(--primary); box-shadow: 0 4px 20px rgba(0,174,239,0.3);
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+    }
+    .avatar-upload {
+      position: absolute; bottom: 0; right: 0;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--secondary); color: #000;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all var(--transition);
+      border: 3px solid var(--bg-end);
+    }
+    .avatar-upload:hover { transform: scale(1.1); box-shadow: 0 4px 12px rgba(255,193,7,0.4); }
+    #fileInput { display: none; }
+    
+    .profile-name { font-size: 1.3rem; font-weight: 700; margin-bottom: 4px; }
+    .profile-email { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
+    .profile-uid { 
+      font-size: 0.8rem; color: var(--text-muted); font-family: monospace;
+      background: rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .copy-uid { cursor: pointer; color: var(--primary); transition: color var(--transition); }
+    .copy-uid:hover { color: var(--secondary); }
+    .copy-uid.copied { color: var(--success); }
+
+    /* 📊 Stats Grid */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 16px 16px; }
+    .stat-card {
+      padding: 16px 12px; text-align: center; border-radius: 14px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+    }
+    .stat-value { font-size: 1.4rem; font-weight: 700; color: var(--secondary); margin-bottom: 4px; }
+    .stat-label { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* 📋 Info Cards */
+    .info-section { padding: 0 16px 16px; }
+    .info-card {
+      padding: 16px; margin-bottom: 12px; border-radius: 14px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+    }
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;      padding: 10px 0; border-bottom: 1px solid var(--glass-border);
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: var(--text-muted); font-size: 0.9rem; }
+    .info-value { font-weight: 500; font-size: 0.95rem; }
+    .info-value.mono { font-family: monospace; font-size: 0.85rem; }
+
+    /* 🔗 Social Links */
+    .social-section { padding: 0 16px 20px; }
+    .social-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .social-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .social-card {
+      padding: 14px 10px; text-align: center; border-radius: 14px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      text-decoration: none; color: inherit; transition: all var(--transition);
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .social-card:hover { transform: translateY(-3px); border-color: var(--primary); }
+    .social-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+    }
+    .social-icon.telegram { background: linear-gradient(135deg, #0088cc, #00aaff); color: #fff; }
+    .social-icon.tiktok { background: linear-gradient(135deg, #000, #69c9d0, #fe2c55); color: #fff; }
+    .social-icon.facebook { background: linear-gradient(135deg, #1877f2, #42b72a); color: #fff; }
+    .social-name { font-weight: 600; font-size: 0.85rem; }
+    .social-handle { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* 🍞 Toast */
+    .toast {
+      position: fixed; top: 20px; right: 20px; padding: 12px 16px;
+      background: var(--glass); border-left: 4px solid var(--primary);
+      border-radius: 12px; box-shadow: var(--shadow); z-index: 1000;
+      animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+      display: flex; align-items: center; gap: 10px; pointer-events: auto;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes fadeOut { from{opacity:1} to{opacity:0;transform:translateX(100%)} }
+
+    /* 🔄 Loading */
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: none; align-items: center; justify-content: center; z-index: 999;
+    }
+    .loading-overlay.show { display: flex; }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid var(--glass-border);      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 📱 Responsive */
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .social-grid { grid-template-columns: 1fr; }
+      .avatar-wrapper { width: 100px; height: 100px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🔝 Header -->
+  <header class="header">
+    <button class="back-btn" onclick="history.back()" aria-label="နောက်သို့">
+      <i class="fas fa-chevron-left"></i>
+    </button>
+    <div class="header-title">
+      <h1>👤 ကိုယ်ရေးရာဇဝင်</h1>
+      <p>အကောင့်အချက်အလက်များ</p>
+    </div>
+  </header>
+
+  <!-- 👤 Profile Section -->
+  <section class="profile-section">
+    <div class="avatar-wrapper">
+      <img id="avatarImg" class="avatar" src="https://ui-avatars.com/api/?background=00AEEF&color=fff&size=200" alt="Profile">
+      <label for="fileInput" class="avatar-upload" title="ဓာတ်ပုံပြောင်းရန်">
+        <i class="fas fa-camera"></i>
+      </label>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div id="profileName" class="profile-name">လောဒ်နေသည်...</div>
+    <div id="profileEmail" class="profile-email">email@example.com</div>
+    <div class="profile-uid">
+      <i class="fas fa-fingerprint"></i>
+      <span id="profileUid">UID: loading...</span>
+      <i class="fas fa-copy copy-uid" id="copyUid" title="UID ကူးရန်"></i>
+    </div>
+  </section>
+
+  <!-- 📊 Stats Grid -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value text-gold" id="statBalance">0</div>
+      <div class="stat-label">လက်ကျန် (ကျပ်)</div>
+    </div>    <div class="stat-card">
+      <div class="stat-value text-gold" id="statSpent">0</div>
+      <div class="stat-label">စုစုပေါင်းသုံး (ကျပ်)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-gold" id="statSpin">0</div>
+      <div class="stat-label">ကံစမ်းအကြိမ်</div>
+    </div>
+  </div>
+
+  <!-- 📋 Info Cards -->
+  <section class="info-section">
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-label"><i class="fas fa-user"></i> အမည်</span>
+        <span class="info-value" id="infoName">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label"><i class="fas fa-envelope"></i> အီးမေးလ်</span>
+        <span class="info-value mono" id="infoEmail">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label"><i class="fas fa-calendar"></i> ဝင်ရောက်ခဲ့သည့်နေ့</span>
+        <span class="info-value" id="infoJoined">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label"><i class="fas fa-shield-alt"></i> အဆင့်</span>
+        <span class="info-value" id="infoRole"><span style="color:var(--secondary);">👤 User</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 🔗 Social Links -->
+  <section class="social-section">
+    <div class="social-title"><i class="fas fa-headset" style="color:var(--primary);"></i> Admin ထံ ဆက်သွယ်ရန်</div>
+    <div class="social-grid">
+      <a href="https://t.me/Johnny_AZM" target="_blank" class="social-card glass">
+        <div class="social-icon telegram"><i class="fab fa-telegram-plane"></i></div>
+        <div class="social-name">Telegram</div>
+        <div class="social-handle">@Johnny_AZM</div>
+      </a>
+      <a href="https://tiktok.com/@johnny_azm" target="_blank" class="social-card glass">
+        <div class="social-icon tiktok"><i class="fab fa-tiktok"></i></div>
+        <div class="social-name">TikTok</div>
+        <div class="social-handle">@johnny_azm</div>
+      </a>
+      <a href="https://facebook.com/jucksuki" target="_blank" class="social-card glass">
+        <div class="social-icon facebook"><i class="fab fa-facebook-f"></i></div>
+        <div class="social-name">Facebook</div>
+        <div class="social-handle">@jucksuki</div>      </a>
+    </div>
+  </section>
+
+  <!-- 🔄 Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <script type="module">
+    // 🔧 Configuration
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const BUCKET_NAME = 'avatars'; // Supabase Storage bucket name
+
+    let currentUser = null;
+
+    // 🍞 Toast Notification
+    function showToast(msg, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span><span>${msg}</span>`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // 🔄 Show/Hide Loading
+    function setLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('show', show);
+    }
+
+    // 🔍 Auth Check & Load Profile
+    (async () => {
+      const {  { session } } = await supabase.auth.getSession();
+      if (!session) return window.location.href = 'login.html';
+      
+      currentUser = session.user;
+      await loadProfile();
+      setupEventListeners();
+    })();
+
+    // 📥 Load Profile Data
+    async function loadProfile() {
+      try {
+        // 1. Get user data from 'users' table
+        const {  userData, error: userError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', currentUser.id)          .single();
+        
+        if (userError) throw userError;
+
+        // 2. Display basic info
+        document.getElementById('profileName').textContent = userData.display_name || 'User';
+        document.getElementById('profileEmail').textContent = currentUser.email;
+        document.getElementById('profileUid').textContent = currentUser.id;
+        document.getElementById('infoName').textContent = userData.display_name || '-';
+        document.getElementById('infoEmail').textContent = currentUser.email;
+        document.getElementById('infoJoined').textContent = new Date(userData.created_at || currentUser.created_at).toLocaleDateString('my-MM');
+        document.getElementById('infoRole').innerHTML = userData.role === 'admin' 
+          ? '<span style="color:var(--secondary);">👑 Admin</span>' 
+          : '<span style="color:var(--primary);">👤 User</span>';
+
+        // 3. Display stats
+        document.getElementById('statBalance').textContent = (userData.balance || 0).toLocaleString();
+        document.getElementById('statSpent').textContent = (userData.total_spent || 0).toLocaleString();
+        document.getElementById('statSpin').textContent = userData.spin_count || 0;
+
+        // 4. Load avatar from Storage
+        await loadAvatar(currentUser.id);
+
+      } catch (error) {
+        console.error('Profile Load Error:', error);
+        showToast('အချက်အလက် ရယူရာတွင် အမှားဖြစ်သည်', 'error');
+      }
+    }
+
+    // 🖼️ Load Avatar from Supabase Storage
+    async function loadAvatar(userId) {
+      try {
+        const {  data, error } = await supabase.storage
+          .from(BUCKET_NAME)
+          .download(`avatars/${userId}.png`);
+        
+        if (error) throw error;
+        
+        // Create object URL and set as avatar
+        const url = URL.createObjectURL(data);
+        document.getElementById('avatarImg').src = url;
+      } catch (error) {
+        // If no avatar exists, use default
+        console.log('No avatar found, using default');
+      }
+    }
+
+    // 📤 Upload Avatar to Supabase Storage
+    async function uploadAvatar(file) {
+      setLoading(true);      try {
+        // Validate file
+        if (!file.type.startsWith('image/')) throw new Error('ဓာတ်ပုံဖိုင်သာ တင်နိုင်သည်');
+        if (file.size > 2 * 1024 * 1024) throw new Error('ဖိုင်အရွယ်အစား 2MB အောက်သာ တင်နိုင်သည်');
+
+        // Upload to Storage
+        const {  uploadData, error: uploadError } = await supabase.storage
+          .from(BUCKET_NAME)
+          .upload(`avatars/${currentUser.id}.png`, file, { upsert: true });
+        
+        if (uploadError) throw uploadError;
+
+        // Get public URL and update avatar
+        const {  { publicUrl } } = supabase.storage
+          .from(BUCKET_NAME)
+          .getPublicUrl(`avatars/${currentUser.id}.png`);
+        
+        document.getElementById('avatarImg').src = publicUrl + '?t=' + Date.now(); // Cache busting
+        showToast('ဓာတ်ပုံ အောင်မြင်စွာ ပြောင်းလဲပြီးပါပြီ! 🎉', 'success');
+
+      } catch (error) {
+        console.error('Upload Error:', error);
+        showToast(error.message || 'ဓာတ်ပုံတင်ရာတွင် အမှားဖြစ်သည်', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // 🔗 Setup Event Listeners
+    function setupEventListeners() {
+      // File input change
+      document.getElementById('fileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) uploadAvatar(file);
+      });
+
+      // Copy UID
+      document.getElementById('copyUid').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(currentUser.id);
+          const icon = document.getElementById('copyUid');
+          icon.classList.add('copied');
+          icon.innerHTML = '<i class="fas fa-check"></i>';
+          showToast('UID ကူးယူပြီးပါပြီ 📋', 'success');
+          setTimeout(() => {
+            icon.classList.remove('copied');
+            icon.innerHTML = '<i class="fas fa-copy"></i>';
+          }, 2000);
+        } catch {
+          showToast('ကူးယူ၍ မရပါ', 'error');        }
+      });
+    }
+
+    // 🌐 Make functions globally available
+    window.showToast = showToast;
+  </script>
+</body>
+</html>

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Admin Panel - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-start: #0a192f; --bg-end: #020c1b;
+      --primary: #00AEEF; --secondary: #FFC107;
+      --success: #28A745; --danger: #DC3545; --warning: #FF9800;
+      --glass: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.12);
+      --text: #ffffff; --text-muted: rgba(255,255,255,0.65);
+      --radius: 18px; --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+      --shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      color: var(--text); min-height: 100vh; padding-bottom: 80px;
+    }
+
+    /* 🪟 Glass Card */
+    .glass {
+      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow); transition: transform var(--transition);
+    }
+    .glass:active { transform: scale(0.98); }
+
+    /* 🔘 Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 20px; border: none; border-radius: 14px; font-weight: 600;
+      cursor: pointer; transition: all var(--transition); text-decoration: none;
+      background: var(--primary); color: #000;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,174,239,0.3); }
+    .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+    .btn-outline:hover { background: rgba(0,174,239,0.1); }
+    .btn-gold { background: linear-gradient(135deg, var(--secondary), #FFD700); color: #000; }
+    .btn-gold:hover { box-shadow: 0 8px 20px rgba(255,193,7,0.3); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    /* 🔝 Header */
+    .header {      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: rgba(10,25,47,0.95); backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 100;
+    }
+    .header-title { flex: 1; }
+    .header-title h1 { font-size: 1.2rem; font-weight: 700; color: var(--secondary); display: flex; align-items: center; gap: 8px; }
+    .header-title p { font-size: 0.8rem; color: var(--text-muted); }
+    .logout-btn {
+      padding: 8px 14px; background: rgba(220,53,69,0.15); color: var(--danger);
+      border: 1px solid var(--danger); border-radius: 12px; font-size: 0.85rem;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .logout-btn:hover { background: var(--danger); color: #fff; }
+
+    /* 🔐 PIN Modal */
+    .pin-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: flex; align-items: center; justify-content: center; z-index: 999;
+      padding: 20px; backdrop-filter: blur(10px);
+    }
+    .pin-box {
+      background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 24px; padding: 28px; width: 100%; max-width: 340px;
+      text-align: center; animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .pin-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; color: var(--secondary); }
+    .pin-desc { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px; }
+    .pin-inputs { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; }
+    .pin-input {
+      width: 52px; height: 64px; text-align: center; font-size: 1.6rem; font-weight: 700;
+      background: rgba(255,255,255,0.08); border: 2px solid var(--glass-border);
+      border-radius: 14px; color: var(--text); transition: all var(--transition);
+    }
+    .pin-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,174,239,0.2); }
+    .pin-notice {
+      font-size: 0.75rem; color: var(--text-muted); padding: 10px;
+      background: rgba(220,53,69,0.1); border-radius: 10px; border-left: 3px solid var(--danger);
+      text-align: left;
+    }
+
+    /* 📊 Stats Grid */
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 0 16px 16px; }
+    .stat-card {
+      padding: 16px; text-align: center; border-radius: 16px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      transition: transform var(--transition);
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-val { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }    .stat-val.gold { color: var(--secondary); }
+    .stat-val.green { color: var(--success); }
+    .stat-val.red { color: var(--danger); }
+    .stat-val.blue { color: var(--primary); }
+    .stat-lbl { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* 🔍 Controls */
+    .controls { padding: 0 16px 16px; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search-row input, .search-row select {
+      flex: 1; padding: 12px; background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 12px; color: var(--text); font-size: 0.9rem;
+    }
+    .search-row input:focus, .search-row select:focus { outline: none; border-color: var(--primary); }
+    .search-btn { padding: 12px 16px; background: var(--primary); border: none; border-radius: 12px; color: #000; font-weight: 600; cursor: pointer; transition: all var(--transition); }
+    .search-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,174,239,0.3); }
+
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px 16px; }
+    .act-btn {
+      padding: 14px; border: none; border-radius: 14px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all var(--transition); background: var(--glass); color: var(--text);
+      border: 1px solid var(--glass-border);
+    }
+    .act-btn:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .act-btn.recharge { color: var(--success); border-color: rgba(40,167,69,0.3); }
+    .act-btn.recharge:hover { background: rgba(40,167,69,0.15); }
+    .act-btn.message { color: var(--primary); border-color: rgba(0,174,239,0.3); }
+    .act-btn.message:hover { background: rgba(0,174,239,0.15); }
+
+    /* 📦 Order Cards */
+    .order-list { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 90px; }
+    .order-card {
+      padding: 16px; border-radius: 16px; background: var(--glass);
+      border: 1px solid var(--glass-border); border-left: 4px solid var(--warning);
+      transition: all var(--transition);
+    }
+    .order-card:hover { transform: translateX(4px); border-color: var(--primary); }
+    .order-card.completed { border-left-color: var(--success); }
+    .order-card.rejected { border-left-color: var(--danger); }
+
+    .order-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .order-game { font-weight: 600; font-size: 1rem; }
+    .order-status { padding: 5px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+    .status-pending { background: rgba(255,152,0,0.2); color: var(--warning); }
+    .status-completed { background: rgba(40,167,69,0.2); color: var(--success); }
+    .status-rejected { background: rgba(220,53,69,0.2); color: var(--danger); }
+
+    .order-info { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; line-height: 1.5; }
+    .order-info span { color: var(--text); font-weight: 500; font-family: monospace; }    .admin-note-preview {
+      margin-top: 8px; padding: 8px 10px; background: rgba(0,174,239,0.1);
+      border-radius: 10px; font-size: 0.8rem; color: var(--primary);
+      display: flex; align-items: flex-start; gap: 6px;
+    }
+    .admin-note-preview.rej { background: rgba(220,53,69,0.1); color: var(--danger); }
+
+    .order-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .order-actions button {
+      flex: 1; padding: 10px; border: none; border-radius: 12px; font-weight: 600;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .btn-accept { background: var(--success); color: #fff; }
+    .btn-accept:hover { box-shadow: 0 4px 12px rgba(40,167,69,0.3); }
+    .btn-reject { background: var(--danger); color: #fff; }
+    .btn-reject:hover { box-shadow: 0 4px 12px rgba(220,53,69,0.3); }
+    .btn-accept:disabled, .btn-reject:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* 🪟 Modals */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      display: none; align-items: center; justify-content: center; z-index: 900;
+      padding: 20px; backdrop-filter: blur(10px);
+    }
+    .modal.active { display: flex; }
+    .modal-box {
+      background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 20px; padding: 24px; width: 100%; max-width: 420px;
+      animation: slideUp 0.3s ease;
+    }
+    .modal-box h3 { margin-bottom: 16px; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+    .modal-box input, .modal-box textarea, .modal-box select {
+      width: 100%; padding: 12px; margin-bottom: 12px; background: rgba(255,255,255,0.08);
+      border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text); font-size: 0.95rem;
+    }
+    .modal-box input:focus, .modal-box textarea:focus { outline: none; border-color: var(--primary); }
+    .modal-box textarea { min-height: 90px; resize: vertical; }
+    .modal-btns { display: flex; gap: 10px; margin-top: 8px; }
+    .modal-btns button {
+      flex: 1; padding: 12px; border: none; border-radius: 12px; font-weight: 600; cursor: pointer;
+    }
+    .m-cancel { background: var(--glass); color: var(--text-muted); border: 1px solid var(--glass-border); }
+    .m-cancel:hover { background: rgba(255,255,255,0.1); }
+    .m-confirm { background: var(--primary); color: #000; }
+    .m-confirm:hover { box-shadow: 0 4px 12px rgba(0,174,239,0.3); }
+
+    /* 📭 Empty State */
+    .empty-state { text-align: center; padding: 50px 20px; }
+    .empty-state i { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; color: var(--text-muted); }
+    .empty-state p { color: var(--text-muted); }
+    /* 🍞 Toast */
+    .toast-container {
+      position: fixed; top: 20px; right: 20px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 10px; max-width: 320px; pointer-events: none;
+    }
+    .toast {
+      padding: 14px 16px; background: var(--glass); border-left: 4px solid var(--primary);
+      border-radius: 14px; box-shadow: var(--shadow); animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+      display: flex; align-items: center; gap: 10px; pointer-events: auto;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes fadeOut { from{opacity:1} to{opacity:0;transform:translateX(100%)} }
+
+    /* 🧭 Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; display: flex;
+      justify-content: space-around; padding: 10px 8px;
+      background: rgba(10,25,47,0.95); backdrop-filter: blur(20px);
+      border-top: 1px solid var(--glass-border); z-index: 100;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 8px 12px; color: var(--text-muted); text-decoration: none;
+      font-size: 0.75rem; transition: color var(--transition); background: none; border: none; cursor: pointer;
+    }
+    .nav-item.active, .nav-item:hover { color: var(--primary); }
+
+    /* 🔄 Loading Spinner */
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid var(--glass-border);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media(max-width:480px){
+      .stats { grid-template-columns: 1fr 1fr; }
+      .action-row { grid-template-columns: 1fr; }
+      .search-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 🔝 Header -->
+  <header class="header">    <div class="header-title">
+      <h1><i class="fas fa-crown"></i> Admin Panel</h1>
+      <p>Order Management & User Control</p>
+    </div>
+    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> ထွက်ရန်</button>
+  </header>
+
+  <!-- 🔐 PIN Modal -->
+  <div id="pinModal" class="pin-overlay">
+    <div class="pin-box glass">
+      <div class="pin-title"><i class="fas fa-lock"></i> Admin PIN</div>
+      <p class="pin-desc">စစ်မှန်ကြောင်း အတည်ပြုရန် PIN 4 လုံး ထည့်ပါ</p>
+      <div class="pin-inputs">
+        <input type="password" class="pin-input" maxlength="1" inputmode="numeric">
+        <input type="password" class="pin-input" maxlength="1" inputmode="numeric">
+        <input type="password" class="pin-input" maxlength="1" inputmode="numeric">
+        <input type="password" class="pin-input" maxlength="1" inputmode="numeric">
+      </div>
+      <button class="btn btn-gold" style="width:100%;" onclick="verifyPin()">အတည်ပြုရန်</button>
+      <div class="pin-notice">⚠️ သတိပေးချက်: ဤ PIN စနစ်သည် ဒီမိုအတွက်သာဖြစ်ပြီး Client-side တွင်သာ စစ်ဆေးသည်။ Production အတွက် Server-side Auth ကို သုံးသင့်သည်။</div>
+    </div>
+  </div>
+
+  <!-- 🛡️ Admin Content -->
+  <div id="adminContent" class="hidden">
+    <!-- 📊 Stats -->
+    <div class="stats">
+      <div class="stat-card glass">
+        <div class="stat-val gold" id="pendingCount">0</div>
+        <div class="stat-lbl">စောင့်နေသည်</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="stat-val green" id="completedCount">0</div>
+        <div class="stat-lbl">အောင်မြင်</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="stat-val red" id="rejectedCount">0</div>
+        <div class="stat-lbl">ပယ်ဖျက်</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="stat-val blue" id="todayRevenue">0</div>
+        <div class="stat-lbl">ယနေ့ဝင်ငွေ</div>
+      </div>
+    </div>
+
+    <!-- 🔍 Controls -->
+    <div class="controls">
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder="🔍 UID သို့မဟုတ် Email ရှာရန်">
+        <select id="statusFilter">          <option value="all">အားလုံး</option>
+          <option value="pending">⏳ စောင့်နေသည်</option>
+          <option value="completed">✅ အောင်မြင်</option>
+          <option value="rejected">❌ ပယ်ဖျက်</option>
+        </select>
+      </div>
+      <button class="search-btn" style="width:100%;" onclick="applyFilters()">🔍 ရှာဖွေမည်</button>
+    </div>
+
+    <!-- ⚡ Quick Actions -->
+    <div class="action-row">
+      <button class="act-btn recharge" onclick="openModal('rechargeModal')">
+        <i class="fas fa-wallet"></i> ငွေဖြည့်ပေးရန်
+      </button>
+      <button class="act-btn message" onclick="openModal('messageModal')">
+        <i class="fas fa-paper-plane"></i> Message ပို့ရန်
+      </button>
+    </div>
+
+    <!-- 📦 Order List -->
+    <div id="orderList" class="order-list"></div>
+    
+    <!-- 📭 Empty State -->
+    <div id="emptyState" class="empty-state hidden">
+      <i class="fas fa-box-open"></i>
+      <p>အော်ဒါများ မတွေ့ပါ</p>
+    </div>
+  </div>
+
+  <!-- 🪟 Modals -->
+  <div id="noteModal" class="modal">
+    <div class="modal-box glass">
+      <h3><i class="fas fa-comment-alt"></i> Admin မှတ်ချက်</h3>
+      <textarea id="adminNote" placeholder="လက်ခံ/ငြင်းပယ် အကြောင်းရင်း ရေးသားပါ..."></textarea>
+      <div class="modal-btns">
+        <button class="m-cancel" onclick="closeModal('noteModal')">ပိတ်မည်</button>
+        <button class="m-confirm" id="confirmNoteBtn">အတည်ပြုမည်</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rechargeModal" class="modal">
+    <div class="modal-box glass">
+      <h3><i class="fas fa-wallet"></i> လက်ဖြင့် ငွေဖြည့်ပေးရန်</h3>
+      <input type="text" id="rcUid" placeholder="User UID သို့မဟုတ် Email">
+      <input type="number" id="rcAmount" placeholder="ဖြည့်မည့် ပမာဏ (ကျပ်)" min="100">
+      <textarea id="rcNote" placeholder="အကြောင်းရင်း (ရွေးချယ်စရာ)"></textarea>
+      <div class="modal-btns">
+        <button class="m-cancel" onclick="closeModal('rechargeModal')">ပယ်ဖျက်မည်</button>
+        <button class="m-confirm" onclick="submitRecharge()">ဖြည့်သွင်းမည်</button>      </div>
+    </div>
+  </div>
+
+  <div id="messageModal" class="modal">
+    <div class="modal-box glass">
+      <h3><i class="fas fa-paper-plane"></i> User ထံ Message ပို့ရန်</h3>
+      <input type="text" id="msgUid" placeholder="User UID သို့မဟုတ် Email">
+      <textarea id="msgText" placeholder="ပို့မည့် စာသား..."></textarea>
+      <div class="modal-btns">
+        <button class="m-cancel" onclick="closeModal('messageModal')">ပယ်ဖျက်မည်</button>
+        <button class="m-confirm" onclick="submitMessage()">ပို့မည်</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🧭 Bottom Navigation -->
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item"><i class="fas fa-home"></i><span>ပင်မ</span></a>
+    <a href="message.html" class="nav-item"><i class="fas fa-bell"></i><span>အသိပေး</span></a>
+    <a href="history.html" class="nav-item"><i class="fas fa-history"></i><span>မှတ်တမ်း</span></a>
+    <a href="orders.html" class="nav-item"><i class="fas fa-receipt"></i><span>အော်ဒါ</span></a>
+  </nav>
+
+  <script type="module">
+    // 🔧 Configuration
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const BOT_TOKEN = '8653967411:AAFfw-0pR8RysuPD6aoSlZ7w7d8XNNs8l_A';
+    const ADMIN_CHAT_ID = '6427719618';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allOrders = [];
+    let currentNoteAction = null;
+    let currentOrderId = null;
+    let currentUser = null;
+
+    // 🍞 Toast Notification
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span><span>${msg}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // 🛡️ XSS Protection
+    function escapeHtml(text) {
+      if (!text) return '';      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ⏱️ Relative Time
+    function relativeTime(dateStr) {
+      if (!dateStr) return '-';
+      const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+      if (diff < 60) return 'အခုပဲ';
+      if (diff < 3600) return `${Math.floor(diff/60)} မိနစ်က`;
+      if (diff < 86400) return `${Math.floor(diff/3600)} နာရီက`;
+      return new Date(dateStr).toLocaleDateString('my-MM');
+    }
+
+    // 🔐 PIN Setup
+    function setupPinInputs() {
+      const inputs = document.querySelectorAll('.pin-input');
+      inputs.forEach((inp, i) => {
+        inp.addEventListener('input', () => { if (inp.value && i < 3) inputs[i+1].focus(); });
+        inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && i > 0) inputs[i-1].focus(); });
+      });
+    }
+
+    window.verifyPin = () => {
+      const val = Array.from(document.querySelectorAll('.pin-input')).map(i => i.value).join('');
+      if (val === '2009') { // ⚠️ Demo PIN - Change for production
+        sessionStorage.setItem('admin_pin_verified', 'true');
+        document.getElementById('pinModal').style.display = 'none';
+        showToast('Admin အတည်ပြုပြီးပါပြီ ✅', 'success');
+        initAdminPanel();
+      } else {
+        showToast('PIN မှားယွင်းနေသည်', 'error');
+        document.querySelectorAll('.pin-input').forEach(i => i.value = '');
+        document.querySelectorAll('.pin-input')[0].focus();
+      }
+    };
+
+    // 🚀 Main Init
+    window.addEventListener('DOMContentLoaded', async () => {
+      const {  { session } } = await supabase.auth.getSession();
+      if (!session) return location.href = 'login.html';
+
+      const {  user } = await supabase.from('users').select('*').eq('id', session.user.id).single();
+      if (!user || user.role !== 'admin') {
+        showToast('Admin အဆင့် လိုအပ်ပါသည်', 'error');
+        return location.href = 'index.html';
+      }
+      currentUser = user;
+      if (sessionStorage.getItem('admin_pin_verified') !== 'true') {
+        document.getElementById('pinModal').style.display = 'flex';
+        setupPinInputs();
+      } else {
+        initAdminPanel();
+      }
+    });
+
+    function initAdminPanel() {
+      document.getElementById('pinModal').style.display = 'none';
+      document.getElementById('adminContent').classList.remove('hidden');
+      loadOrders();
+      setupRealtime();
+    }
+
+    window.logout = async () => {
+      await supabase.auth.signOut();
+      sessionStorage.removeItem('admin_pin_verified');
+      location.href = 'login.html';
+    };
+
+    // 📥 Load Orders
+    async function loadOrders() {
+      try {
+        const {  data, error } = await supabase
+          .from('purchases')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        allOrders = data || [];
+        renderOrders(allOrders);
+        updateStats();
+      } catch (e) {
+        console.error(e);
+        showToast('အော်ဒါများ ရယူရာတွင် အမှား', 'error');
+      }
+    }
+
+    // 📊 Update Stats
+    function updateStats() {
+      const pending = allOrders.filter(o => o.status === 'pending').length;
+      const completed = allOrders.filter(o => o.status === 'completed');
+      const rejected = allOrders.filter(o => o.status === 'rejected').length;
+      const today = new Date().toDateString();
+      const todayRev = completed
+        .filter(o => new Date(o.created_at).toDateString() === today)
+        .reduce((sum, o) => sum + (o.price || 0), 0);
+
+      document.getElementById('pendingCount').textContent = pending;
+      document.getElementById('completedCount').textContent = completed.length;      document.getElementById('rejectedCount').textContent = rejected;
+      document.getElementById('todayRevenue').textContent = todayRev.toLocaleString('my-MM');
+    }
+
+    // 📦 Render Orders
+    function renderOrders(orders) {
+      const list = document.getElementById('orderList');
+      const empty = document.getElementById('emptyState');
+
+      if (orders.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = orders.map(o => {
+        const statusClass = o.status === 'completed' ? 'completed' : o.status === 'rejected' ? 'rejected' : '';
+        const statusLbl = o.status === 'pending' ? 'စောင့်နေသည်' : o.status === 'completed' ? 'အောင်မြင်' : 'ပယ်ဖျက်';
+        const statusCls = `status-${o.status}`;
+        const noteHtml = o.admin_note ? 
+          `<div class="admin-note-preview ${o.status==='rejected'?'rej':''}">
+            <i class="fas ${o.status==='rejected'?'fa-times-circle':'fa-info-circle'}"></i>
+            <span>${escapeHtml(o.admin_note)}</span>
+          </div>` : '';
+        const btnDisabled = o.status !== 'pending' ? 'disabled' : '';
+
+        return `
+          <div class="order-card glass ${statusClass}">
+            <div class="order-top">
+              <div class="order-game">${escapeHtml(o.game_name || 'Unknown')}</div>
+              <span class="order-status ${statusCls}">${statusLbl}</span>
+            </div>
+            <div class="order-info">
+              🆔 UID: <span>${o.user_id?.slice(0,8)}...</span><br>
+              📦 Item: <span>${escapeHtml(o.item_name || '-')}</span><br>
+              💰 <span>${Number(o.price||0).toLocaleString('my-MM')} ကျပ်</span> | ⏰ ${relativeTime(o.created_at)}
+            </div>
+            ${noteHtml}
+            <div class="order-actions">
+              <button class="btn-accept" ${btnDisabled} onclick="openStatusAction('${o.id}','completed')">
+                <i class="fas fa-check"></i> လက်ခံ
+              </button>
+              <button class="btn-reject" ${btnDisabled} onclick="openStatusAction('${o.id}','rejected')">
+                <i class="fas fa-times"></i> ငြင်းပယ်
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+    // 🔍 Filter Orders
+    window.applyFilters = () => {
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const status = document.getElementById('statusFilter').value;
+      
+      const filtered = allOrders.filter(o => {
+        const matchQ = !query || 
+          o.user_id?.toLowerCase().includes(query) || 
+          (o.item_name||'').toLowerCase().includes(query) ||
+          (o.player_id||'').toLowerCase().includes(query);
+        const matchS = status === 'all' || o.status === status;
+        return matchQ && matchS;
+      });
+      renderOrders(filtered);
+      showToast(`${filtered.length} ခု တွေ့ရှိပါသည်`, 'info');
+    };
+
+    // 📝 Status Action Modal
+    window.openStatusAction = (id, action) => {
+      currentOrderId = id;
+      currentNoteAction = action;
+      document.getElementById('adminNote').value = '';
+      document.getElementById('noteModal').classList.add('active');
+    };
+
+    document.getElementById('confirmNoteBtn').addEventListener('click', async () => {
+      const note = document.getElementById('adminNote').value.trim();
+      if (currentNoteAction === 'rejected' && !note) {
+        showToast('ငြင်းပယ်ရန် အကြောင်းရင်း ဖြည့်ရန်လိုသည်', 'error');
+        return;
+      }
+
+      // Update Order Status
+      await supabase.from('purchases')
+        .update({ status: currentNoteAction, admin_note: note })
+        .eq('id', currentOrderId);
+
+      // Get order details for notification
+      const order = allOrders.find(o => o.id === currentOrderId);
+      if (order) {
+        // Notify User
+        const msg = `သင့်အော်ဒါ (${order.item_name}) ${currentNoteAction === 'completed' ? '✅ လက်ခံပြီးပါပြီ' : '❌ ပယ်ဖျက်ခံရပါပြီ'}။ ${note ? 'မှတ်ချက်: '+note : ''}`;
+        await supabase.from('notifications').insert({
+          user_id: order.user_id,
+          text: msg,
+          type: currentNoteAction === 'completed' ? 'success' : 'error',
+          read: false
+        });
+        // Telegram Alert to Admin
+        await sendTelegramAlert(order, currentNoteAction, note);
+      }
+
+      closeModal('noteModal');
+      showToast(`အော်ဒါ ${currentNoteAction === 'completed' ? 'လက်ခံ' : 'ပယ်ဖျက်'}ပြီးပါပြီ`, 'success');
+      loadOrders();
+    });
+
+    // 🤖 Telegram Alert
+    async function sendTelegramAlert(order, action, note) {
+      const actionText = action === 'completed' ? '✅ လက်ခံ' : '❌ ပယ်ဖျက်';
+      const message = `🛡️ *Admin Order Update*\n━━━━━━━━━━━━\n🆔 Order: \`${order.id.slice(0,8)}...\`\n👤 User: \`${order.user_id.slice(0,8)}...\`\n🎮 Game: ${order.game_name}\n📦 Item: ${order.item_name}\n💰 Price: ${order.price.toLocaleString('my-MM')} ကျပ်\n🔧 Action: ${actionText}\n📝 Note: ${note || '-'}\n⏰ Time: ${new Date().toLocaleString('my-MM', { timeZone: 'Asia/Yangon' })}`;
+      
+      try {
+        await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: ADMIN_CHAT_ID, text: message, parse_mode: 'Markdown' })
+        });
+      } catch (e) { console.error('Telegram Error:', e); }
+    }
+
+    // 💰 Manual Recharge
+    window.submitRecharge = async () => {
+      const target = document.getElementById('rcUid').value.trim();
+      const amount = Number(document.getElementById('rcAmount').value);
+      const note = document.getElementById('rcNote').value.trim();
+
+      if (!target || !amount || amount < 100) return showToast('UID နှင့် ပမာဏ မှန်ကန်စွာ ဖြည့်ပါ', 'error');
+
+      // Find User
+      const {  user } = await supabase
+        .from('users')
+        .select('*')
+        .or(`email.eq.${target},id.eq.${target}`)
+        .single();
+      
+      if (!user) return showToast('User မတွေ့ပါ', 'error');
+
+      // Update Balance
+      await supabase.from('users')
+        .update({ balance: (user.balance || 0) + amount })
+        .eq('id', user.id);
+
+      // Log Recharge
+      await supabase.from('purchases').insert({
+        user_id: user.id,
+        game_name: 'Admin Recharge',
+        player_id: '-',        item_name: `Manual Add: ${amount} ကျပ်`,
+        price: amount,
+        status: 'completed',
+        admin_note: note || 'Admin ဖြင့် ဖြည့်သွင်း',
+        created_at: new Date().toISOString()
+      });
+
+      // Notify User
+      await supabase.from('notifications').insert({
+        user_id: user.id,
+        text: `🎉 Admin မှ ${amount.toLocaleString('my-MM')} ကျပ် ဖြည့်သွင်းပေးလိုက်ပါပြီ။`,
+        type: 'success',
+        read: false
+      });
+
+      closeModal('rechargeModal');
+      showToast('ငွေဖြည့်ပြီးပါပြီ ✅', 'success');
+      loadOrders();
+    };
+
+    // 📩 Send Message
+    window.submitMessage = async () => {
+      const target = document.getElementById('msgUid').value.trim();
+      const text = document.getElementById('msgText').value.trim();
+      if (!target || !text) return showToast('အချက်အလက် ပြည့်စုံစွာ ဖြည့်ပါ', 'error');
+
+      const {  user } = await supabase
+        .from('users')
+        .select('*')
+        .or(`email.eq.${target},id.eq.${target}`)
+        .single();
+      
+      if (!user) return showToast('User မတွေ့ပါ', 'error');
+
+      await supabase.from('notifications').insert({
+        user_id: user.id,
+        text: `📩 Admin မှ: ${text}`,
+        type: 'info',
+        read: false
+      });
+
+      closeModal('messageModal');
+      showToast('Message ပို့ပြီးပါပြီ 📤', 'success');
+    };
+
+    // 🪟 Modal Helpers
+    window.openModal = (id) => document.getElementById(id).classList.add('active');
+    window.closeModal = (id) => document.getElementById(id).classList.remove('active');
+
+    // 🔔 Real-time Listener    function setupRealtime() {
+      supabase.channel('admin-orders')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'purchases'
+        }, () => {
+          loadOrders();
+          showToast('အော်ဒါအသစ်/ပြောင်းလဲမှု ရှိသည် 🔄', 'info');
+        })
+        .subscribe();
+    }
+  </script>
+</body>
+</html>

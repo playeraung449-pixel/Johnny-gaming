@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Chat AI Assistant - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-start: #0a192f; --bg-end: #020c1b;
+      --primary: #00AEEF; --secondary: #FFC107;
+      --success: #28A745; --danger: #DC3545; --warning: #FF9800;
+      --glass: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.12);
+      --text: #ffffff; --text-muted: rgba(255,255,255,0.65);
+      --radius: 18px; --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+      --shadow: 0 8px 32px rgba(0,0,0,0.3);
+      --user-msg: linear-gradient(135deg, #00AEEF, #0077b3);
+      --ai-msg: rgba(255,255,255,0.1);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 🔝 Header */
+    .header {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: rgba(10,25,47,0.95); backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 100;
+    }
+    .back-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text); text-decoration: none; cursor: pointer;
+      transition: all var(--transition);
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.15); transform: translateX(-2px); }
+    .header-title { flex: 1; }
+    .header-title h1 { font-size: 1.1rem; font-weight: 700; }
+    .header-title p { font-size: 0.8rem; color: var(--text-muted); }
+    .ai-status { 
+      display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--success);
+    }
+    .ai-status::before {
+      content: ''; width: 8px; height: 8px; background: var(--success);      border-radius: 50%; animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* 💬 Chat Container */
+    .chat-container {
+      flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+      scroll-behavior: smooth; padding-bottom: 140px;
+    }
+    .chat-container::-webkit-scrollbar { width: 4px; }
+    .chat-container::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 2px; }
+
+    /* 🗨️ Message Bubbles */
+    .message {
+      display: flex; gap: 10px; max-width: 85%; animation: slideIn 0.3s ease;
+    }
+    .message.ai { align-self: flex-start; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0;
+    }
+    .message.ai .avatar { background: linear-gradient(135deg, #9B59B6, #8E44AD); }
+    .message.user .avatar { background: linear-gradient(135deg, var(--primary), #0077b3); }
+    
+    .bubble {
+      padding: 12px 16px; border-radius: 18px; font-size: 0.95rem; line-height: 1.5;
+      word-wrap: break-word;
+    }
+    .message.ai .bubble {
+      background: var(--ai-msg); border-bottom-left-radius: 6px;
+      border: 1px solid var(--glass-border);
+    }
+    .message.user .bubble {
+      background: var(--user-msg); border-bottom-right-radius: 6px;
+      color: #fff; font-weight: 500;
+    }
+    .message-time {
+      font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;
+      display: block; text-align: right;
+    }
+    .message.ai .message-time { text-align: left; }
+    
+    @keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ⌨️ Typing Indicator */
+    .typing {
+      display: none; align-items: center; gap: 10px; padding: 12px 16px;      background: var(--ai-msg); border-radius: 18px; border-bottom-left-radius: 6px;
+      border: 1px solid var(--glass-border); width: fit-content; margin-left: 46px;
+    }
+    .typing.show { display: flex; }
+    .typing-dot {
+      width: 8px; height: 8px; background: var(--text-muted); border-radius: 50%;
+      animation: typingBounce 1.4s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(1){animation-delay:-0.32s}
+    .typing-dot:nth-child(2){animation-delay:-0.16s}
+    @keyframes typingBounce { 0%,80%,100%{transform:scale(0)} 40%{transform:scale(1)} }
+
+    /* 💡 Quick Replies */
+    .quick-replies {
+      display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .quick-replies::-webkit-scrollbar { display: none; }
+    .quick-chip {
+      padding: 8px 14px; background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 20px; font-size: 0.85rem; color: var(--text);
+      cursor: pointer; white-space: nowrap; transition: all var(--transition);
+    }
+    .quick-chip:hover { background: rgba(0,174,239,0.2); border-color: var(--primary); }
+
+    /* 📝 Input Area */
+    .input-area {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      padding: 12px 16px; background: rgba(10,25,47,0.98);
+      backdrop-filter: blur(20px); border-top: 1px solid var(--glass-border);
+      display: flex; gap: 10px; align-items: flex-end; z-index: 100;
+    }
+    .input-wrapper {
+      flex: 1; background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 24px; padding: 8px 16px; display: flex; align-items: center; gap: 8px;
+    }
+    #userInput {
+      flex: 1; background: none; border: none; color: var(--text);
+      font-size: 0.95rem; outline: none; padding: 8px 0;
+      max-height: 100px; overflow-y: auto;
+    }
+    #userInput::placeholder { color: var(--text-muted); }
+    .send-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--primary); border: none; color: #000;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all var(--transition);
+      flex-shrink: 0;
+    }
+    .send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,174,239,0.4); }    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* 🎨 Welcome Screen */
+    .welcome-screen {
+      text-align: center; padding: 30px 20px;
+    }
+    .welcome-icon {
+      font-size: 3rem; margin-bottom: 16px;
+      background: linear-gradient(135deg, #9B59B6, #8E44AD);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .welcome-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; }
+    .welcome-desc { color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 20px; }
+    .welcome-features {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left;
+    }
+    .feature-item {
+      display: flex; align-items: center; gap: 8px; font-size: 0.85rem;
+      padding: 10px; background: var(--glass); border-radius: 12px;
+    }
+    .feature-item i { color: var(--primary); }
+
+    /* 🍞 Toast */
+    .toast {
+      position: fixed; top: 20px; right: 20px; padding: 12px 16px;
+      background: var(--glass); border-left: 4px solid var(--primary);
+      border-radius: 12px; box-shadow: var(--shadow); z-index: 1000;
+      animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+      display: flex; align-items: center; gap: 10px;
+    }
+    @keyframes fadeOut { from{opacity:1} to{opacity:0;transform:translateX(100%)} }
+
+    /* 📱 Responsive */
+    @media (max-width: 480px) {
+      .message { max-width: 90%; }
+      .welcome-features { grid-template-columns: 1fr; }
+      .input-area { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🔝 Header -->
+  <header class="header">
+    <button class="back-btn" onclick="history.back()" aria-label="နောက်သို့">
+      <i class="fas fa-chevron-left"></i>
+    </button>
+    <div class="header-title">
+      <h1>🤖 Chat AI Assistant</h1>
+      <p>Johnny Gaming Shop အတွက် အကူအညီ</p>    </div>
+    <div class="ai-status">Online</div>
+  </header>
+
+  <!-- 💬 Chat Container -->
+  <div class="chat-container" id="chatContainer">
+    <!-- Welcome Screen -->
+    <div class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-icon"><i class="fas fa-robot"></i></div>
+      <div class="welcome-title">မင်္ဂလာပါ! 👋</div>
+      <p class="welcome-desc">
+        Johnny Gaming Shop နဲ့ပတ်သက်ပြီး မသိတာရှိရင် ကျွန်တော့်ကို မေးမြန်းနိုင်ပါတယ်။ 
+        ဘာများ ကူညီပေးရမလဲ?
+      </p>
+      <div class="welcome-features">
+        <div class="feature-item"><i class="fas fa-check-circle"></i> ငွေဖြည့်နည်း</div>
+        <div class="feature-item"><i class="fas fa-check-circle"></i> ဂိမ်းဝယ်ယူမှု</div>
+        <div class="feature-item"><i class="fas fa-check-circle"></i> အော်ဒါအခြေအနေ</div>
+        <div class="feature-item"><i class="fas fa-check-circle"></i> ဆုလာဘ်များ</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⌨️ Typing Indicator -->
+  <div class="typing" id="typingIndicator">
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+  </div>
+
+  <!-- 💡 Quick Replies -->
+  <div class="quick-replies" id="quickReplies">
+    <div class="quick-chip" onclick="sendQuick('ငွေဘယ်လိုဖြည့်ရမလဲ?')">💰 ငွေဖြည့်နည်း</div>
+    <div class="quick-chip" onclick="sendQuick('ဂိမ်းဘယ်လိုဝယ်ရမလဲ?')">🎮 ဂိမ်းဝယ်နည်း</div>
+    <div class="quick-chip" onclick="sendQuick('အော်ဒါဘယ်လိုစစ်ရမလဲ?')">📦 အော်ဒါစစ်နည်း</div>
+    <div class="quick-chip" onclick="sendQuick('ကံစမ်းမဲ ဘယ်လိုဆော့ရမလဲ?')">🎰 ကံစမ်းမဲ</div>
+    <div class="quick-chip" onclick="sendQuick('Admin ကို ဘယ်လိုဆက်သွယ်ရမလဲ?')">👑 Admin ဆက်သွယ်ရန်</div>
+  </div>
+
+  <!-- 📝 Input Area -->
+  <div class="input-area">
+    <div class="input-wrapper">
+      <input type="text" id="userInput" placeholder="မေးခွန်းမေးပါ..." autocomplete="off" onkeypress="handleKeyPress(event)">
+    </div>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+      <i class="fas fa-paper-plane"></i>
+    </button>
+  </div>
+
+  <script type="module">    // 🔧 Configuration
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const chatContainer = document.getElementById('chatContainer');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const typingIndicator = document.getElementById('typingIndicator');
+    const welcomeScreen = document.getElementById('welcomeScreen');
+    const quickReplies = document.getElementById('quickReplies');
+
+    let currentUser = null;
+
+    // 🧠 AI Knowledge Base (Rule-based responses)
+    const aiKnowledge = {
+      greetings: {
+        keywords: ['ဟယ်လို', 'မင်္ဂလာပါ', 'ဟိုင်', 'ဆရာ', 'ဟေ့', 'hello', 'hi', 'hey'],
+        response: 'မင်္ဂလာပါ! 👋 Johnny Gaming Shop မှ ကြိုဆိုပါတယ်။ ကျွန်တော် AI Assistant ပါ။ ဘာများ ကူညီပေးရမလဲ?'
+      },
+      recharge: {
+        keywords: ['ငွေဖြည့်', 'ငွေထည့်', 'recharge', 'topup', 'balance', 'လက်ကျန်', 'ပိုက်ဆံ'],
+        response: `💰 **ငွေဖြည့်နည်း**\n\n1️⃣ အောက်ခြေမီနူးက "ငွေဖြည့်ရန်" ကိုနှိပ်ပါ (သို့) <a href="recharge.html" style="color:var(--primary)">recharge.html</a> ကိုဝင်ပါ။\n2️⃣ KPay (သို့) Wave Money ကိုရွေးပါ။\n3️⃣ ဖြည့်မည့်ပမာဏထည့်ပြီး ငွေလွှဲပြေစာဓာတ်ပုံတင်ပါ။\n4️⃣ Admin မှ ၅-၁၅ မိနစ်အတွင်း စစ်ဆေးဖြည့်ပေးပါမည်။\n\n⚠️ သတိပြုရန်: ငွေလွှဲပြီးရင် ဓာတ်ပုံမဖြစ်မနေ တင်ပေးပါနော်။`
+      },
+      buy_game: {
+        keywords: ['ဂိမ်းဝယ်', 'တိုပ်အပ်', 'diamond', 'uc', 'buy', 'purchase', 'order'],
+        response: `🎮 **ဂိမ်းပစ္စည်းဝယ်ယူနည်း**\n\n1️⃣ ပင်မစာမျက်နှာကနေ ဝယ်မယ့်ဂိမ်းကိုရွေးပါ (MLBB, FF, PUBG, etc.)\n2️⃣ Player ID ကိုမှန်ကန်စွာရိုက်ထည့်ပါ။\n3️⃣ ဝယ်မယ့်ပက်ကေ့ဂျ်ကိုရွေးပါ။\n4️⃣ "ဝယ်ယူမည်" ကိုနှိပ်ပြီး အတည်ပြုပါ။\n5️⃣ သင့်လက်ကျန်ငွေမှ နုတ်ယူပြီး အော်ဒါတင်ပါ။\n\n✅ အော်ဒါအခြေအနေကို "အော်ဒါ" တက်ဘ်မှာ ကြည့်နိုင်ပါတယ်။`
+      },
+      order_status: {
+        keywords: ['အော်ဒါ', 'အခြေအနေ', 'ဘယ်ရောက်ပြီ', 'စစ်', 'status', 'pending', 'completed'],
+        response: `📦 **အော်ဒါအခြေအနေ စစ်ဆေးနည်း**\n\n1️⃣ အောက်ခြေမီနူးက "အော်ဒါ" ကိုနှိပ်ပါ (သို့) <a href="orders.html" style="color:var(--primary)">orders.html</a> ကိုဝင်ပါ။\n2️⃣ မိမိဝယ်ယူထားသော အော်ဒါများကို တွေ့ရပါမည်။\n\n🟡 **စောင့်နေသည်** = Admin စစ်ဆေးနေဆဲ\n🟢 **အောင်မြင်** = ပစ္စည်းရောက်ရှိပြီးပါပြီ\n🔴 **ပယ်ဖျက်** = ID မှားခြင်း/ငွေမလုံလောက်ခြင်းကြောင့် ပယ်ဖျက်ခံရခြင်း`
+      },
+      spin: {
+        keywords: ['ကံစမ်းမဲ', 'spin', 'ဆု', 'lucky', 'wheel', 'free'],
+        response: `🎰 **Lucky Spin ကစားနည်း**\n\n✨ ဂိမ်းပစ္စည်း/ငွေဖြည့် ၁ ခုဝယ်တိုင်း **Spin 1 ကြိမ်** အခမဲ့ရရှိပါမည်။\n\n1️⃣ "ကံစမ်းမဲ" ကိုနှိပ်ပါ (သို့) <a href="lucky_spin.html" style="color:var(--primary)">lucky_spin.html</a> ကိုဝင်ပါ။\n2️⃣ "လှည့်ရန်" ခလုတ်ကိုနှိပ်ပါ။\n3️⃣ ဆုများ: 50-698,500 ကျပ်, Free Spin, Starlight Card စသည်ဖြင့် ရရှိနိုင်ပါတယ်။\n\n🎁 ဆုရရင် အလိုအလျောက် လက်ကျန်ငွေထဲ ထည့်ပေးပါမည်!`
+      },
+      payment_methods: {
+        keywords: ['kpay', 'wave', 'kbz', 'ဘယ်လိုပေးရမလဲ', 'ပိုက်ဆံပို့', 'payment'],
+        response: `💳 **ငွေပေးချေမှု နည်းလမ်းများ**\n\n🔹 **KPay (KBZ)**\n   • အမည်: Aung Zaw Myint\n   • ဖုန်း: 09426012797 (User မှတ်ဉာဏ်တွင် သိမ်းထားပါ)\n\n🔹 **Wave Money**\n   • အမည်: Htay Htay Hlaing\n   • ဖုန်း: 09792328651 (User မှတ်ဉာဏ်တွင် သိမ်းထားပါ)\n\n⚠️ ငွေလွှဲပြီးရင် ပြေစာဓာတ်ပုံကို မဖြစ်မနေ တင်ပေးပါနော်။`
+      },
+      admin_contact: {
+        keywords: ['admin', 'ဆက်သွယ်', 'အကြောင်းကြား', 'contact', 'help', 'ပြဿနာ'],
+        response: `👑 **Admin ထံ ဆက်သွယ်ရန်**\n\n📩 Website ထဲက "အသိပေး" တက်ဘ်ကနေတဆင့် Admin ပို့တဲ့စာကို ကြည့်နိုင်ပါတယ်။\n\n🔧 ပြဿနာတစ်ခုခုရှိရင်:\n• အော်ဒါမမှန်တာ, ငွေဖြည့်မရတာဆိုရင် "အော်ဒါ" တက်ဘ်မှာ ငြင်းပယ်ခံရတဲ့ အကြောင်းရင်းကို ကြည့်ပါ။\n• ထပ်မံမေးမြန်းလိုပါက အောက်ပါလင့်မှတဆင့် Telegram မှာ ဆက်သွယ်နိုင်ပါတယ်။\n\n🔗 <a href="https://t.me/your_admin_telegram" target="_blank" style="color:var(--primary)">Telegram: @your_admin_telegram</a>`
+      },
+      supported_games: {
+        keywords: ['ဂိမ်းဘယ်နှစ်ခု', 'ဘယ်ဂိမ်း', 'supported', 'games', 'list'],
+        response: `🎮 **ထောက်ပံ့ထားသော ဂိမ်းများ**\n\n✅ Mobile Legends (MLBB)\n✅ Free Fire (FF)\n✅ PUBG Mobile\n✅ Roblox\n✅ Honor of Kings (HOK)\n✅ Magic Chess: GoGo\n✅ Telegram Premium\n✅ BIGO Live\n\n🔜 အခြားဂိမ်းအသစ်များကိုလည်း မကြာမီ ထပ်မံထည့်သွင်းပေးသွားပါမည်!`
+      },
+      balance_issue: {
+        keywords: ['ငွေမရ', 'လက်ကျန်မတက်', 'ပြဿနာ', 'error', 'fail', 'မဖြစ်'],        response: `⚠️ **ပြဿနာဖြေရှင်းနည်း**\n\n1️⃣ အင်တာနက်ချိတ်ဆက်မှုကို ပြန်စစ်ပါ။\n2️⃣ Page ကို Refresh လုပ်ကြည့်ပါ။\n3️⃣ Logout ဝင်ပြီး ပြန်ဝင်ကြည့်ပါ။\n4️⃣ အော်ဒါ "pending" ဖြစ်နေရင် ၅-၁၅ မိနစ်စောင့်ပါ။\n\n❌ အထက်ပါအတိုင်း လုပ်ပြီးမှ မရသေးရင် Admin ထံ ဆက်သွယ်ပေးပါနော်။ 🙏`
+      },
+      how_to_use: {
+        keywords: ['ဘယ်လိုသုံးရမလဲ', 'အသုံးပြုနည်း', 'guide', 'tutorial', 'help'],
+        response: `📚 **Website အသုံးပြုနည်း အတိုချုပ်**\n\n1️⃣ **Login ဝင်ပါ** - Email/Password ဖြင့် ဝင်ပါ။\n2️⃣ **ငွေဖြည့်ပါ** - "ငွေဖြည့်ရန်" ကနေ KPay/Wave ဖြင့် ဖြည့်ပါ။\n3️⃣ **ဂိမ်းရွေးပါ** - ပင်မစာမျက်နှာက ဂိမ်းအိုင်ကွန်ကိုနှိပ်ပါ။\n4️⃣ **Player ID ထည့်ပါ** - မှန်ကန်စွာ ရိုက်ထည့်ပါ။\n5️⃣ **Package ရွေးပြီး ဝယ်ပါ** - ခလုတ်နှိပ်ပြီး အတည်ပြုပါ။\n6️⃣ **အော်ဒါစောင့်ပါ** - "အော်ဒါ" တက်ဘ်မှာ အခြေအနေကို ကြည့်ပါ။\n\n🎁 ဝယ်ယူမှုတိုင်းမှာ Lucky Spin 1 ကြိမ် အခမဲ့ရပါမည်!`
+      },
+      default: {
+        response: `🤔 ကျွန်တော် ဒီမေးခွန်းကို အတိအကျ မဖြေနိုင်သေးပါဘူး။\n\nဒါပေမယ့် အောက်ပါအကြောင်းအရာတွေအတွက် ကူညီပေးနိုင်ပါတယ်:\n\n• 💰 ငွေဖြည့်နည်း & ပayment နည်းလမ်း\n• 🎮 ဂိမ်းပစ္စည်း ဝယ်ယူနည်း\n• 📦 အော်ဒါအခြေအနေ စစ်ဆေးနည်း  \n• 🎰 Lucky Spin ကစားနည်း & ဆုများ\n• 👑 Admin ထံ ဆက်သွယ်နည်း\n\nဒီထဲက ဘယ်အကြောင်းအရာကို ပိုသိချင်ပါသလဲ? 😊`
+      }
+    };
+
+    // 🔍 Auth Check
+    (async () => {
+      const {  { session } } = await supabase.auth.getSession();
+      if (!session) return window.location.href = 'login.html';
+      currentUser = session.user;
+      
+      // Show welcome message after short delay
+      setTimeout(() => {
+        addAIMessage(aiKnowledge.greetings.response);
+      }, 500);
+    })();
+
+    // 💬 Add Message to Chat
+    function addMessage(text, isUser = false) {
+      if (welcomeScreen) welcomeScreen.style.display = 'none';
+      if (quickReplies) quickReplies.style.display = 'none';
+      
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${isUser ? 'user' : 'ai'}`;
+      
+      const time = new Date().toLocaleTimeString('my-MM', { hour: '2-digit', minute: '2-digit' });
+      
+      msgDiv.innerHTML = `
+        <div class="avatar"><i class="fas ${isUser ? 'fa-user' : 'fa-robot'}"></i></div>
+        <div>
+          <div class="bubble">${formatMessage(text)}</div>
+          <span class="message-time">${time}</span>
+        </div>
+      `;
+      
+      chatContainer.appendChild(msgDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function addAIMessage(text) {
+      addMessage(text, false);
+    }
+
+    // 🎨 Format Message (support bold, links, lists)    function formatMessage(text) {
+      // Convert **bold** to <strong>
+      text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      // Convert links
+      text = text.replace(/<a\s+([^>]+)>/g, '<a $1 target="_blank">');
+      // Convert newlines to <br>
+      text = text.replace(/\n/g, '<br>');
+      return text;
+    }
+
+    // 🤖 AI Response Logic
+    function getAIResponse(userText) {
+      const text = userText.toLowerCase().trim();
+      
+      // Search through knowledge base
+      for (const [key, data] of Object.entries(aiKnowledge)) {
+        if (key === 'default') continue;
+        if (data.keywords && data.keywords.some(kw => text.includes(kw.toLowerCase()))) {
+          return data.response;
+        }
+      }
+      
+      // Check for specific game names
+      const games = {
+        'mlbb': 'Mobile Legends', 'mobile legends': 'Mobile Legends',
+        'free fire': 'Free Fire', 'ff': 'Free Fire',
+        'pubg': 'PUBG Mobile',
+        'roblox': 'Roblox', 'rbx': 'Roblox',
+        'hok': 'Honor of Kings', 'honor of kings': 'Honor of Kings',
+        'magic chess': 'Magic Chess: GoGo',
+        'telegram': 'Telegram Premium',
+        'bigo': 'BIGO Live'
+      };
+      
+      for (const [kw, name] of Object.entries(games)) {
+        if (text.includes(kw)) {
+          return `🎮 **${name}** အတွက် ဝယ်ယူလိုပါက:\n\n1️⃣ ပင်မစာမျက်နှာကနေ ${name} အိုင်ကွန်ကိုနှိပ်ပါ။\n2️⃣ Player ID ကို မှန်ကန်စွာ ရိုက်ထည့်ပါ။\n3️⃣ Package ကိုရွေးပြီး ဝယ်ယူပါ။\n\n💡 သတိပြုရန်: ID မှားရင် ပစ္စည်းပြန်မရနိုင်ပါ!`;
+        }
+      }
+      
+      return aiKnowledge.default.response;
+    }
+
+    // 📤 Send Message Handler
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+      
+      // Add user message
+      addMessage(text, true);      userInput.value = '';
+      sendBtn.disabled = true;
+      
+      // Show typing indicator
+      typingIndicator.classList.add('show');
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      
+      // Simulate AI thinking delay
+      await new Promise(resolve => setTimeout(resolve, 800 + Math.random() * 1200));
+      
+      // Get and show AI response
+      typingIndicator.classList.remove('show');
+      const response = getAIResponse(text);
+      addAIMessage(response);
+      
+      sendBtn.disabled = false;
+      userInput.focus();
+    }
+
+    // ⚡ Quick Reply Handler
+    window.sendQuick = (text) => {
+      userInput.value = text;
+      sendMessage();
+    };
+
+    // ⌨️ Enter Key Support
+    window.handleKeyPress = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    };
+
+    // 🍞 Toast Notification (for external use)
+    function showToast(msg, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span><span>${msg}</span>`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // 🌐 Make functions globally available
+    window.sendMessage = sendMessage;
+    window.sendQuick = window.sendQuick;
+    window.handleKeyPress = window.handleKeyPress;
+  </script>
+</body>
+</html>

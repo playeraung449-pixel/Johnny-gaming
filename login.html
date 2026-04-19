@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ဝင်ရောက်ရန် - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-gradient-start: #001f3f; --bg-gradient-end: #00152b;
+      --accent-blue: #00AEEF; --accent-gold: #FFC107;
+      --success: #28A745; --error: #DC3545;
+      --glass-bg: rgba(255,255,255,0.08); --glass-border: rgba(255,255,255,0.15);
+      --text-primary: #ffffff; --text-secondary: rgba(255,255,255,0.7);
+      --card-radius: 16px; --transition: 0.25s ease; --shadow-md: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:system-ui, sans-serif; background:linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end)); color:var(--text-primary); min-height:100vh; }
+    .login-container { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .glass-card { background:var(--glass-bg); backdrop-filter:blur(12px); border:1px solid var(--glass-border); border-radius:var(--card-radius); box-shadow:var(--shadow-md); padding:32px 24px; width:100%; max-width:420px; }
+    .logo { text-align:center; margin-bottom:32px; }
+    .logo h1 { font-size:1.75rem; background:linear-gradient(135deg, var(--accent-blue), var(--accent-gold)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .auth-toggle { display:flex; gap:8px; margin-bottom:24px; background:rgba(255,255,255,0.1); padding:4px; border-radius:12px; }
+    .auth-toggle button { flex:1; padding:10px; border:none; background:none; color:var(--text-secondary); border-radius:10px; font-weight:500; cursor:pointer; transition:all var(--transition); }
+    .auth-toggle button.active { background:var(--accent-blue); color:#000; }
+    .form-group { margin-bottom:1.25rem; }
+    .form-label { display:block; margin-bottom:0.5rem; font-weight:500; color:var(--text-secondary); }
+    .form-input { width:100%; padding:14px 16px; background:rgba(255,255,255,0.1); border:1px solid var(--glass-border); border-radius:12px; color:var(--text-primary); font-size:1rem; transition:border-color var(--transition); }
+    .form-input:focus { outline:none; border-color:var(--accent-blue); box-shadow:0 0 0 3px rgba(0,174,239,0.2); }
+    .form-input.error { border-color:var(--error); }
+    .form-error { color:var(--error); font-size:0.875rem; margin-top:0.25rem; display:none; }
+    .form-error.show { display:block; animation:shake 0.3s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-4px);} 75%{transform:translateX(4px);} }
+    .password-strength { height:4px; background:rgba(255,255,255,0.1); border-radius:2px; margin-top:8px; overflow:hidden; }
+    .password-strength-bar { height:100%; width:0; transition:all var(--transition); border-radius:2px; }
+    .password-strength-bar.weak { width:33%; background:var(--error); }
+    .password-strength-bar.medium { width:66%; background:var(--accent-gold); }
+    .password-strength-bar.strong { width:100%; background:var(--success); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 24px; border:none; border-radius:12px; font-weight:600; font-size:1rem; cursor:pointer; transition:all var(--transition); text-decoration:none; background:var(--accent-blue); color:#000; width:100%; margin-top:8px; }
+    .btn:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 8px 20px rgba(0,174,239,0.4); }
+    .btn:disabled { opacity:0.6; cursor:not-allowed; }
+    .toast-container { position:fixed; top:20px; right:20px; z-index:1000; display:flex; flex-direction:column; gap:10px; max-width:320px; }
+    .toast { padding:14px 20px; background:var(--glass-bg); border-left:4px solid var(--accent-blue); border-radius:12px; box-shadow:var(--shadow-md); animation:slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards; display:flex; align-items:center; gap:12px; }
+    .toast.success { border-left-color:var(--success); } .toast.error { border-left-color:var(--error); } .toast.warning { border-left-color:var(--accent-gold); }
+    @keyframes slideIn { from{transform:translateX(100%); opacity:0;} to{transform:translateX(0); opacity:1;} }
+    @keyframes fadeOut { from{opacity:1;} to{opacity:0; transform:translateX(100%);} }
+  </style>
+</head>
+<body>  <div class="login-container">
+    <div class="glass-card">
+      <div class="logo">
+        <h1><i class="fas fa-gamepad"></i> Johnny Gaming</h1>
+        <p>ဂိမ်းများကို တိုက်ရိုက် တိုပ်အပ်လုပ်ပါ</p>
+      </div>
+      <div class="auth-toggle">
+        <button id="loginTab" class="active">ဝင်ရောက်ရန်</button>
+        <button id="signupTab">အကောင့်ဖွင့်ရန်</button>
+      </div>
+      <form id="authForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="email">အီးမေးလ် လိပ်စာ</label>
+          <input type="email" id="email" class="form-input" required placeholder="you@example.com">
+          <span class="form-error">မှန်ကန်သော အီးမေးလ် ပုံစံ ထည့်ပါ</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">စကားဝှက်</label>
+          <input type="password" id="password" class="form-input" required minlength="8" placeholder="••••••••">
+          <span class="form-error">စကားဝှက်သည် ၈လုံး အနည်းဆုံး ရှိရမည်</span>
+          <div class="password-strength" id="passwordStrength" hidden>
+            <div class="password-strength-bar" id="strengthBar"></div>
+          </div>
+        </div>
+        <div class="form-group" id="confirmPasswordGroup" hidden>
+          <label class="form-label" for="confirmPassword">စကားဝှက် အတည်ပြုရန်</label>
+          <input type="password" id="confirmPassword" class="form-input" placeholder="••••••••">
+          <span class="form-error">စကားဝှက်များ မကိုက်ညီပါ</span>
+        </div>
+        <button type="submit" class="btn" id="submitBtn"><span id="submitText">ဝင်ရောက်ရန်</span></button>
+      </form>
+    </div>
+  </div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module">
+    // 🔧 Supabase & Telegram Init
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 🍞 Toast Function
+    function showToast(msg, type='info') {
+      const c = document.getElementById('toast-container');
+      const t = document.createElement('div'); t.className=`toast ${type}`;
+      t.innerHTML = `<span>${type==='success'?'✅':type==='error'?'❌':'ℹ️'}</span><span>${msg}</span>`;
+      c.appendChild(t); setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 3000);
+    }
+
+    // 📝 Validation    const validateEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const validatePassword = v => v.length>=8 && /[A-Z]/.test(v) && /[0-9]/.test(v);
+
+    // 🔗 DOM
+    const form = document.getElementById('authForm');
+    const emailIn = document.getElementById('email');
+    const passIn = document.getElementById('password');
+    const confirmIn = document.getElementById('confirmPassword');
+    const confirmGroup = document.getElementById('confirmPasswordGroup');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitText = document.getElementById('submitText');
+    const loginTab = document.getElementById('loginTab');
+    const signupTab = document.getElementById('signupTab');
+    let isSignup = false;
+
+    loginTab.onclick = () => setMode(false);
+    signupTab.onclick = () => setMode(true);
+    function setMode(signup) {
+      isSignup = signup;
+      loginTab.classList.toggle('active', !signup);
+      signupTab.classList.toggle('active', signup);
+      confirmGroup.hidden = !signup;
+      document.getElementById('passwordStrength').hidden = !signup;
+      submitText.textContent = signup ? 'အကောင့်ဖွင့်ရန်' : 'ဝင်ရောက်ရန်';
+    }
+
+    // 🔐 Password Strength
+    passIn.addEventListener('input', e => {
+      if(!isSignup || !e.target.value) { document.getElementById('passwordStrength').hidden=true; return; }
+      document.getElementById('passwordStrength').hidden=false;
+      let s=0; if(e.target.value.length>=8) s++; if(/[A-Z]/.test(e.target.value)&&/[a-z]/.test(e.target.value)) s++; if(/[0-9]/.test(e.target.value)&&/[^A-Za-z0-9]/.test(e.target.value)) s++;
+      const bar = document.getElementById('strengthBar');
+      bar.className='password-strength-bar';
+      if(s===1) bar.classList.add('weak'); else if(s===2) bar.classList.add('medium'); else if(s===3) bar.classList.add('strong');
+    });
+
+    // 📤 Form Submit
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      let valid = true;
+      const err = (el, show) => { el.closest('.form-group').querySelector('.form-error').classList.toggle('show', show); el.classList.toggle('error', show); if(show) valid=false; };
+      
+      err(emailIn, !validateEmail(emailIn.value));
+      err(passIn, !validatePassword(passIn.value));
+      if(isSignup) err(confirmIn, confirmIn.value!==passIn.value);
+      if(!valid) return showToast('အမှားများကို ပြင်ဆင်ပါ', 'error');
+
+      submitBtn.disabled=true; submitBtn.innerHTML='<span class="spinner"></span> လုပ်ဆောင်နေသည်...';
+      try {
+        if(isSignup) {          const {data, error} = await supabase.auth.signUp({email:emailIn.value.trim(), password:passIn.value});
+          if(error) throw error;
+          if(data.user) {
+            // ⚙️ Admin Role သတ်မှတ်ခြင်း (UI မှာ မပြတော့ဘဲ နောက်ကွယ်က အလုပ်လုပ်မည်)
+            const isAdmin = emailIn.value.trim().toLowerCase()==='playeraung449@gmail.com';
+            await supabase.from('users').insert({id:data.user.id, email:emailIn.value.trim(), role:isAdmin?'admin':'user', display_name:emailIn.value.split('@')[0]});
+          }
+          showToast('အကောင့် ဖွင့်ပြီးပါပြီ! အီးမေးလ်စစ်ပါ။', 'success');
+        } else {
+          const {error} = await supabase.auth.signInWithPassword({email:emailIn.value.trim(), password:passIn.value});
+          if(error) throw error;
+          showToast('ကြိုဆိုပါတယ်! 🎮', 'success');
+        }
+        setTimeout(()=> window.location.href='index.html', 1500);
+      } catch(err) {
+        showToast(err.message || 'အမှားဖြစ်နေသည်', 'error');
+        submitBtn.disabled=false; submitBtn.innerHTML='<span>ဝင်ရောက်ရန်</span>';
+      }
+    });
+
+    // 🔍 Session Check
+    (async()=>{ const {data:{session}} = await supabase.auth.getSession(); if(session) window.location.href='index.html'; })();
+  </script>
+</body>
+</html>

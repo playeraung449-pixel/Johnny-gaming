@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ပင်မစာမျက်နှာ - Johnny Gaming Shop</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-start: #0a192f; --bg-end: #020c1b;
+      --primary: #00AEEF; --secondary: #FFC107;
+      --success: #28A745; --danger: #DC3545; --warning: #FF9800;
+      --glass: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.12);
+      --text: #ffffff; --text-muted: rgba(255,255,255,0.65);
+      --radius: 18px; --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+      --shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      color: var(--text); min-height: 100vh; overflow-x: hidden;
+      padding-bottom: 80px;
+    }
+
+    /* 🪟 Glass Card */
+    .glass {
+      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow); transition: transform var(--transition);
+    }
+    .glass:active { transform: scale(0.98); }
+
+    /* 🔘 Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 20px; border: none; border-radius: 14px;
+      font-weight: 600; cursor: pointer; transition: all var(--transition);
+      text-decoration: none; background: var(--primary); color: #000;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,174,239,0.3); }
+    .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+    .btn-outline:hover { background: rgba(0,174,239,0.1); }
+    .btn-gold { background: linear-gradient(135deg, var(--secondary), #FFD700); color: #000; }
+    .btn-gold:hover { box-shadow: 0 8px 20px rgba(255,193,7,0.3); }
+
+    /* 📊 Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;      display: flex; justify-content: space-around; padding: 10px 8px;
+      background: rgba(10,25,47,0.95); backdrop-filter: blur(20px);
+      border-top: 1px solid var(--glass-border); z-index: 100;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 8px 12px; color: var(--text-muted); text-decoration: none;
+      font-size: 0.75rem; transition: color var(--transition);
+      background: none; border: none; cursor: pointer;
+    }
+    .nav-item.active, .nav-item:hover { color: var(--primary); }
+    .badge {
+      position: absolute; top: -2px; right: 8px;
+      background: var(--danger); color: #fff; font-size: 0.65rem;
+      padding: 2px 6px; border-radius: 10px; min-width: 18px; text-align: center;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+
+    /* 🎮 Game Grid */
+    .game-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 14px; padding: 12px 16px;
+    }
+    .game-card {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 14px 8px; text-align: center; cursor: pointer;
+      text-decoration: none; color: inherit; border-radius: 16px;
+      transition: all var(--transition);
+    }
+    .game-card:hover { transform: translateY(-4px); background: rgba(255,255,255,0.08); }
+    .game-card img {
+      width: 56px; height: 56px; border-radius: 14px; object-fit: cover;
+      margin-bottom: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      border: 2px solid transparent; transition: border-color var(--transition);
+    }
+    .game-card:hover img { border-color: var(--primary); }
+    .game-card span { font-weight: 600; font-size: 0.8rem; line-height: 1.3; }
+
+    /* 📱 Slide Menu */
+    .menu-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      opacity: 0; visibility: hidden; transition: all var(--transition);
+      z-index: 199;
+    }
+    .menu-overlay.active { opacity: 1; visibility: visible; }
+    .slide-menu {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(180deg, var(--bg-end), var(--bg-start));
+      border-radius: 28px 28px 0 0; padding: 24px 20px 32px;      transform: translateY(100%); transition: transform var(--transition);
+      z-index: 200; max-height: 88vh; overflow-y: auto;
+      border-top: 1px solid var(--glass-border);
+    }
+    .slide-menu.active { transform: translateY(0); }
+    .menu-item {
+      display: flex; align-items: center; gap: 14px; padding: 16px;
+      background: var(--glass); border-radius: 14px; margin-bottom: 10px;
+      text-decoration: none; color: inherit; transition: all var(--transition);
+      cursor: pointer; border: 1px solid transparent;
+    }
+    .menu-item:hover { border-color: var(--primary); transform: translateX(4px); }
+    .menu-item i { font-size: 1.2rem; width: 24px; text-align: center; }
+    .menu-item.danger { color: var(--danger); }
+    .menu-item.danger:hover { border-color: var(--danger); }
+    .menu-item.admin { border-color: var(--secondary); }
+    .menu-item.admin i { color: var(--secondary); }
+
+    /* 🍞 Toast */
+    .toast-container {
+      position: fixed; top: 20px; right: 20px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 10px; max-width: 320px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 14px 18px; background: var(--glass);
+      border-left: 4px solid var(--primary); border-radius: 14px;
+      box-shadow: var(--shadow); animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+      display: flex; align-items: center; gap: 12px; pointer-events: auto;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.warning { border-left-color: var(--warning); }
+    @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes fadeOut { from{opacity:1} to{opacity:0;transform:translateX(100%)} }
+
+    /* 🎁 Quick Actions */
+    .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; margin-bottom: 8px; }
+    .quick-card {
+      padding: 16px; text-decoration: none; color: inherit;
+      display: flex; align-items: center; gap: 12px; border-radius: 16px;
+      transition: all var(--transition);
+    }
+    .quick-card:hover { transform: translateY(-3px); }
+    .quick-icon {
+      width: 48px; height: 48px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; flex-shrink: 0;
+    }
+    .quick-icon.spin { background: linear-gradient(135deg, #FF6B6B, #FF8E8E); }    .quick-icon.top { background: linear-gradient(135deg, #4ECDC4, #7ED9D1); }
+    .quick-icon.ai { background: linear-gradient(135deg, #9B59B6, #8E44AD); }
+
+    /* 🏦 Balance Card */
+    .balance-card {
+      margin: 0 16px 16px; padding: 20px;
+      background: linear-gradient(135deg, rgba(0,174,239,0.15), rgba(255,193,7,0.1));
+      border: 1px solid var(--glass-border);
+    }
+    .balance-label { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 8px; }
+    .balance-amount { font-size: 2rem; font-weight: 700; color: var(--secondary); line-height: 1.2; }
+    .balance-uid { font-size: 0.8rem; color: var(--text-muted); margin-top: 8px; font-family: monospace; }
+
+    /* 📐 Utilities */
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .justify-between { justify-content: space-between; }
+    .items-center { align-items: center; }
+    .text-gold { color: var(--secondary); }
+    .text-muted { color: var(--text-muted); }
+    .mb-2 { margin-bottom: 8px; }
+    .mt-4 { margin-top: 16px; }
+
+    @media (max-width: 480px) {
+      .game-grid { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      .game-card img { width: 50px; height: 50px; }
+      .game-card span { font-size: 0.75rem; }
+      .balance-amount { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 🍞 Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 🔝 Header -->
+  <header class="glass" style="margin: 16px; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px;">
+    <div>
+      <h1 style="font-size: 1.3rem; font-weight: 700; margin-bottom: 2px;">Johnny Gaming</h1>
+      <p class="text-muted" style="font-size: 0.85rem;">တိုပ်အပ် & ဆုလာဘ်များ 🎁</p>
+    </div>
+    <button id="menu-toggle" class="btn btn-outline" style="padding: 10px 14px;" aria-label="မီနူးဖွင့်ရန်">
+      <i class="fas fa-bars"></i>
+    </button>
+  </header>
+
+  <!-- 💰 Balance Card -->
+  <div class="glass balance-card">
+    <div class="flex justify-between items-center mb-2">
+      <span class="balance-label">သင့်လက်ကျန်ငွေ</span>      <button id="copyUid" class="btn btn-outline" style="padding: 8px 14px; font-size: 0.8rem;">
+        <i class="fas fa-copy"></i> UID ကူး
+      </button>
+    </div>
+    <div id="balanceDisplay" class="balance-amount">0 ကျပ်</div>
+    <p class="balance-uid">UID: <span id="userUid">လောဒ်နေသည်...</span></p>
+  </div>
+
+  <!-- 🎁 Quick Actions -->
+  <div class="quick-actions">
+    <a href="lucky_spin.html" class="glass quick-card">
+      <div class="quick-icon spin"><i class="fas fa-gift"></i></div>
+      <div>
+        <div style="font-weight: 600;">ကံစမ်းမဲ</div>
+        <div class="text-muted" style="font-size: 0.8rem;">ဆုလာဘ်များ! 🎰</div>
+      </div>
+    </a>
+    <a href="topbuyers.html" class="glass quick-card">
+      <div class="quick-icon top"><i class="fas fa-trophy"></i></div>
+      <div>
+        <div style="font-weight: 600;">ထိပ်တန်းဝယ်သူ</div>
+        <div class="text-muted" style="font-size: 0.8rem;">ရေပန်းစားမှု 🏆</div>
+      </div>
+    </a>
+  </div>
+
+  <!-- 🎮 Game Grid -->
+  <section style="padding: 8px 16px 90px;">
+    <h2 style="font-size: 1.15rem; margin-bottom: 14px; padding: 0 4px; display: flex; align-items: center; gap: 8px;">
+      <i class="fas fa-gamepad" style="color: var(--primary);"></i> ဂိမ်းရွေးချယ်ပါ
+    </h2>
+    <div class="game-grid">
+      <a href="buy_mlbb.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/00AEEF/ffffff?text=MLBB" alt="MLBB">
+        <span>MLBB</span>
+      </a>
+      <a href="buy_ff.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/FFC107/000000?text=FF" alt="FF">
+        <span>Free Fire</span>
+      </a>
+      <a href="buy_pubg.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/DC3545/ffffff?text=PUBG" alt="PUBG">
+        <span>PUBG</span>
+      </a>
+      <a href="buy_roblox.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/3498DB/ffffff?text=RBX" alt="RBX">
+        <span>Roblox</span>
+      </a>
+      <a href="buy_hok.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/FFC107/000000?text=HOK" alt="HOK">        <span>Honor of Kings</span>
+      </a>
+      <a href="buy_magic_chess.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/9B59B6/ffffff?text=MC" alt="MC">
+        <span>Magic Chess</span>
+      </a>
+      <a href="buy_telegram_premium.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/0088cc/ffffff?text=TG" alt="TG">
+        <span>Telegram</span>
+      </a>
+      <a href="buy_bigo.html" class="glass game-card">
+        <img src="https://via.placeholder.com/80/E91E63/ffffff?text=BIGO" alt="BIGO">
+        <span>BIGO Live</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- 📱 Slide Menu -->
+  <div id="menu-overlay" class="menu-overlay"></div>
+  <nav id="slide-menu" class="slide-menu" role="dialog" aria-modal="true">
+    <div class="flex justify-between items-center mb-2" style="margin-bottom: 20px;">
+      <h3 style="font-size: 1.3rem; font-weight: 700;">မီနူး</h3>
+      <button id="menu-close" class="btn btn-outline" style="padding: 8px 14px;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <a href="profile.html" class="menu-item">
+        <i class="fas fa-user" style="color: var(--primary);"></i>
+        <span>ကိုယ်ရေးရာဇဝင်</span>
+      </a>
+      <a href="message.html" class="menu-item" style="position: relative;">
+        <i class="fas fa-bell" style="color: var(--secondary);"></i>
+        <span>အသိပေးချက်များ</span>
+        <span class="badge" id="menuBadge" style="display: none;">0</span>
+      </a>
+      <a href="history.html" class="menu-item">
+        <i class="fas fa-history" style="color: var(--success);"></i>
+        <span>လုပ်ဆောင်ချက် မှတ်တမ်း</span>
+      </a>
+      <a href="recharge.html" class="menu-item">
+        <i class="fas fa-wallet" style="color: var(--warning);"></i>
+        <span>ငွေဖြည့်ရန်</span>
+      </a>
+      
+      <!-- ✅ Chat AI Menu Item (အသစ်ထပ်ထည့်) -->
+      <a href="ai.html" class="menu-item">
+        <i class="fas fa-robot" style="color: #9B59B6;"></i>
+        <span>Chat AI 🤖</span>      </a>
+      
+      <a href="admin.html" id="adminLink" class="menu-item admin hidden">
+        <i class="fas fa-crown"></i>
+        <span>Admin Panel 👑</span>
+      </a>
+      
+      <button id="logoutBtn" class="menu-item danger" style="background: none; border: none; width: 100%; text-align: left; margin-top: 8px;">
+        <i class="fas fa-sign-out-alt"></i>
+        <span>ထွက်ရန်</span>
+      </button>
+    </div>
+    
+    <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--glass-border); text-align: center;">
+      <a href="guide.html" class="text-muted" style="text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="fas fa-question-circle"></i> အကူအညီ & လမ်းညွှန်
+      </a>
+    </div>
+  </nav>
+
+  <!-- 🧭 Bottom Navigation -->
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item active" aria-current="page">
+      <i class="fas fa-home"></i><span>ပင်မ</span>
+    </a>
+    <a href="message.html" class="nav-item" style="position: relative;">
+      <i class="fas fa-bell"></i><span>အသိပေး</span>
+      <span class="badge" id="navBadge" style="display: none;">0</span>
+    </a>
+    <a href="history.html" class="nav-item">
+      <i class="fas fa-history"></i><span>မှတ်တမ်း</span>
+    </a>
+    <a href="orders.html" class="nav-item">
+      <i class="fas fa-receipt"></i><span>အော်ဒါ</span>
+    </a>
+    <button id="menu-toggle-bottom" class="nav-item">
+      <i class="fas fa-bars"></i><span>မီနူး</span>
+    </button>
+  </nav>
+
+  <script type="module">
+    // 🔧 Configuration
+    const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 🍞 Toast Notification
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span><span>${msg}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // 🔔 Update Notification Badge
+    function updateBadge(count) {
+      const navBadge = document.getElementById('navBadge');
+      const menuBadge = document.getElementById('menuBadge');
+      if (count > 0) {
+        const text = count > 9 ? '9+' : count;
+        navBadge.textContent = text; navBadge.style.display = 'flex';
+        menuBadge.textContent = text; menuBadge.style.display = 'flex';
+      } else {
+        navBadge.style.display = 'none';
+        menuBadge.style.display = 'none';
+      }
+    }
+
+    // 📥 Fetch Unread Notifications Count
+    async function fetchBadge(userId) {
+      const { count, error } = await supabase
+        .from('notifications')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('read', false);
+      if (!error) updateBadge(count || 0);
+    }
+
+    // 🚀 Main Initialization
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return window.location.href = 'login.html';
+
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', session.user.id)
+        .single();
+      
+      if (error || !user) {
+        showToast('အသုံးပြုသူဒေတာ ရယူရာတွင် အမှားဖြစ်သည်', 'error');
+        return;
+      }
+
+      // 💰 Format Balance in Kyat      const formatKyat = (num) => `${parseFloat(num || 0).toLocaleString('my-MM')} ကျပ်`;
+      
+      document.getElementById('balanceDisplay').textContent = formatKyat(user.balance);
+      document.getElementById('userUid').textContent = user.id.slice(0, 8) + '...';
+      
+      // 👑 Show Admin Link if role is admin
+      if (user.role === 'admin') {
+        document.getElementById('adminLink').classList.remove('hidden');
+      }
+
+      // 📋 Copy UID to Clipboard
+      document.getElementById('copyUid').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(user.id);
+          showToast('UID ကူးယူပြီးပါပြီ 📋', 'success');
+        } catch {
+          showToast('ကူးယူ၍ မရပါ', 'error');
+        }
+      });
+
+      // 🚪 Logout Handler
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await supabase.auth.signOut();
+        window.location.href = 'login.html';
+      });
+
+      // 🔄 Real-time Balance Update (Kyat)
+      supabase.channel(`balance:${user.id}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'users',
+          filter: `id=eq.${user.id}`
+        }, payload => {
+          document.getElementById('balanceDisplay').textContent = formatKyat(payload.new.balance);
+          showToast('လက်ကျန်ငွေ အပ်ဒိတ်ဖြစ်ပါပြီ 💰', 'success');
+        })
+        .subscribe();
+
+      // 🔔 Real-time Notification Badge Update
+      supabase.channel(`notifs:${user.id}`)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`
+        }, () => {
+          fetchBadge(user.id);
+        })
+        .subscribe();      
+      // Initial badge fetch
+      fetchBadge(user.id);
+
+      // 📱 Slide Menu Toggle Logic
+      const menu = document.getElementById('slide-menu');
+      const overlay = document.getElementById('menu-overlay');
+      
+      const openMenu = () => {
+        menu.classList.add('active');
+        overlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+      };
+      const closeMenu = () => {
+        menu.classList.remove('active');
+        overlay.classList.remove('active');
+        document.body.style.overflow = '';
+      };
+      
+      document.getElementById('menu-toggle').addEventListener('click', openMenu);
+      document.getElementById('menu-toggle-bottom').addEventListener('click', openMenu);
+      document.getElementById('menu-close').addEventListener('click', closeMenu);
+      overlay.addEventListener('click', closeMenu);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+    })();
+  </script>
+</body>
+</html>
