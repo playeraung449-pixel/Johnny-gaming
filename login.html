@@ -64,17 +64,17 @@
         <p>ဂိမ်းများကို တိုက်ရိုက် တိုပ်အပ်လုပ်ပါ</p>
       </div>
       <div class="auth-toggle">
-        <button id="loginTab" class="active">ဝင်ရောက်ရန်</button>
-        <button id="signupTab">အကောင့်ဖွင့်ရန်</button>
+        <button id="loginTab" class="active">🔐 ဝင်ရောက်ရန်</button>
+        <button id="signupTab">📝 အကောင့်ဖွင့်ရန်</button>
       </div>
       <form id="authForm" novalidate>
         <div class="form-group">
-          <label class="form-label" for="email">အီးမေးလ် လိပ်စာ</label>
+          <label class="form-label" for="email">📧 အီးမေးလ် လိပ်စာ</label>
           <input type="email" id="email" class="form-input" required placeholder="you@example.com">
           <span class="form-error">မှန်ကန်သော အီးမေးလ် ပုံစံ ထည့်ပါ</span>
         </div>
         <div class="form-group">
-          <label class="form-label" for="password">စကားဝှက်</label>
+          <label class="form-label" for="password">🔑 စကားဝှက်</label>
           <input type="password" id="password" class="form-input" required minlength="8" placeholder="••••••••">
           <!-- 👁️ Toggle Button -->
           <button type="button" class="password-toggle" id="togglePassword" aria-label="စကားဝှက်ကို ပြရန်/ဖျောက်ရန်">
@@ -86,7 +86,7 @@
           </div>
         </div>
         <div class="form-group" id="confirmPasswordGroup" hidden>
-          <label class="form-label" for="confirmPassword">စကားဝှက် အတည်ပြုရန်</label>
+          <label class="form-label" for="confirmPassword">🔐 စကားဝှက် အတည်ပြုရန်</label>
           <input type="password" id="confirmPassword" class="form-input" placeholder="••••••••">
           <!-- 👁️ Toggle Button -->
           <button type="button" class="password-toggle" id="toggleConfirmPassword" aria-label="စကားဝှက်ကို ပြရန်/ဖျောက်ရန်">
@@ -94,18 +94,18 @@
           </button>
           <span class="form-error">စကားဝှက်များ မကိုက်ညီပါ</span>
         </div>
-        <button type="submit" class="btn" id="submitBtn"><span id="submitText">ဝင်ရောက်ရန်</span></button>
+        <button type="submit" class="btn" id="submitBtn"><span id="submitText">🚀 ဝင်ရောက်ရန်</span></button>
       </form>
     </div>  </div>
   <div id="toast-container" class="toast-container"></div>
 
   <script type="module">
-    // 🔧 Supabase Init - MUST BE FIRST
+    // 🔧 1️⃣ Supabase Init - MUST BE FIRST!
     const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // 🧪 Debug Test - NOW IT WORKS (moved after supabase init)
+    // 🧪 2️⃣ Debug Test - NOW IT WORKS (moved AFTER supabase init)
     console.log('🔍 Debug Mode Active');
     console.log('Supabase URL:', SUPABASE_URL);
     console.log('Current Page:', window.location.href);
@@ -165,8 +165,8 @@
       signupTab.classList.toggle('active', signup);
       confirmGroup.hidden = !signup;
       document.getElementById('passwordStrength').hidden = !signup;
-      submitText.textContent = signup ? 'အကောင့်ဖွင့်ရန်' : 'ဝင်ရောက်ရန်';
-      // Reset form
+      submitText.textContent = signup ? '📝 အကောင့်ဖွင့်ရန်' : '🚀 ဝင်ရောက်ရန်';
+      // Reset form when switching
       form.reset();
       document.querySelectorAll('.form-error').forEach(e => e.classList.remove('show'));
       document.querySelectorAll('.form-input').forEach(i => i.classList.remove('error'));
@@ -176,7 +176,7 @@
     setupPasswordToggle('password', 'togglePassword');
     setupPasswordToggle('confirmPassword', 'toggleConfirmPassword');
 
-    // 🔐 Password Strength
+    // 🔐 Password Strength (Signup only)
     passIn.addEventListener('input', e => {
       if(!isSignup || !e.target.value) { document.getElementById('passwordStrength').hidden=true; return; }
       document.getElementById('passwordStrength').hidden=false;
@@ -189,48 +189,105 @@
     // 📤 Form Submit
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      let valid = true;
-      const err = (el, show) => { el.closest('.form-group').querySelector('.form-error').classList.toggle('show', show); el.classList.toggle('error', show); if(show) valid=false; };
+      console.log('📤 Form Submitted - Mode:', isSignup ? 'Signup' : 'Login');
       
-      err(emailIn, !validateEmail(emailIn.value));
-      err(passIn, !validatePassword(passIn.value));
-      if(isSignup) err(confirmIn, confirmIn.value!==passIn.value);      if(!valid) return showToast('အမှားများကို ပြင်ဆင်ပါ', 'error');
+      let valid = true;
+      const err = (el, show, msg) => { 
+        const errorEl = el.closest('.form-group').querySelector('.form-error');
+        if (msg) errorEl.textContent = msg;        errorEl.classList.toggle('show', show); 
+        el.classList.toggle('error', show); 
+        if(show) valid=false; 
+      };
+      
+      err(emailIn, !validateEmail(emailIn.value), 'မှန်ကန်သော အီးမေးလ် ပုံစံ ထည့်ပါ');
+      err(passIn, !validatePassword(passIn.value), 'စကားဝှက်သည် ၈လုံး အနည်းဆုံး၊ အကြီးအငယ်၊ ဂဏန်း ပါရမည်');
+      
+      if(isSignup) {
+        err(confirmIn, confirmIn.value!==passIn.value, 'စကားဝှက်များ မကိုက်ညီပါ');
+      }
+      
+      if(!valid) {
+        console.warn('❌ Validation failed');
+        showToast('အမှားများကို ပြင်ဆင်ပါ', 'error');
+        return;
+      }
 
-      submitBtn.disabled=true; submitBtn.innerHTML='<span class="spinner"></span> လုပ်ဆောင်နေသည်...';
+      submitBtn.disabled=true; 
+      submitBtn.innerHTML='<span class="spinner"></span> လုပ်ဆောင်နေသည်...';
+      
       try {
         if(isSignup) {
-          const {data, error} = await supabase.auth.signUp({email:emailIn.value.trim(), password:passIn.value});
-          if(error) throw error;
+          console.log('🔄 Signing up...');
+          const {data, error} = await supabase.auth.signUp({
+            email: emailIn.value.trim(), 
+            password: passIn.value
+          });
+          if(error) {
+            console.error('❌ Signup Error:', error);
+            throw error;
+          }
+          console.log('✅ Signup Success:', data);
+          
           if(data.user) {
             const isAdmin = emailIn.value.trim().toLowerCase()==='playeraung449@gmail.com';
-            await supabase.from('users').insert({id:data.user.id, email:emailIn.value.trim(), role:isAdmin?'admin':'user', display_name:emailIn.value.split('@')[0]});
-          }
-          showToast('အကောင့် ဖွင့်ပြီးပါပြီ! အီးမေးလ်စစ်ပါ။', 'success');
+            const { error: dbError } = await supabase.from('users').insert({
+              id: data.user.id, 
+              email: emailIn.value.trim(), 
+              role: isAdmin ? 'admin' : 'user', 
+              display_name: emailIn.value.split('@')[0],
+              balance: 0,
+              total_spent: 0,
+              spin_count: 0
+            });
+            if (dbError) {
+              console.error('❌ DB Insert Error:', dbError);
+              throw dbError;
+            }
+          }          showToast('✅ အကောင့် ဖွင့်ပြီးပါပြီ! အီးမေးလ်စစ်ပါ။', 'success');
         } else {
-          const {error} = await supabase.auth.signInWithPassword({email:emailIn.value.trim(), password:passIn.value});
-          if(error) throw error;
-          showToast('ကြိုဆိုပါတယ်! 🎮', 'success');
+          console.log('🔄 Signing in...');
+          const {error} = await supabase.auth.signInWithPassword({
+            email: emailIn.value.trim(), 
+            password: passIn.value
+          });
+          if(error) {
+            console.error('❌ Login Error:', error);
+            throw error;
+          }
+          console.log('✅ Login Success');
+          showToast('🎉 ကြိုဆိုပါတယ်!', 'success');
         }
         setTimeout(()=> window.location.href='index.html', 1500);
+        
       } catch(err) {
-        console.error('Auth Error:', err);
-        // Show specific error messages
+        console.error('💥 Auth Error:', err);
         const msg = err.message || 'အမှားဖြစ်နေသည်';
+        
+        // Show specific error messages
         if (msg.includes('Invalid login credentials')) {
           showToast('❌ အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားနေသည်', 'error');
         } else if (msg.includes('Email not confirmed')) {
           showToast('❌ အီးမေးလ် အတည်ပြုရန် လိုအပ်သည်', 'error');
         } else if (msg.includes('permission denied')) {
-          showToast('❌ Database Permission Error', 'error');
+          showToast('❌ Database Permission Error - Admin ကို ဆက်သွယ်ပါ', 'error');
+        } else if (msg.includes('Failed to fetch')) {
+          showToast('❌ Network Error - အင်တာနက် စစ်ပါ', 'error');
         } else {
           showToast(`❌ ${msg}`, 'error');
         }
-        submitBtn.disabled=false; submitBtn.innerHTML='<span>ဝင်ရောက်ရန်</span>';
+        submitBtn.disabled=false; 
+        submitBtn.innerHTML=`<span id="submitText">${isSignup ? '📝 အကောင့်ဖွင့်ရန်' : '🚀 ဝင်ရောက်ရန်'}</span>`;
       }
     });
 
     // 🔍 Session Check
-    (async()=>{ const {data:{session}} = await supabase.auth.getSession(); if(session) window.location.href='index.html'; })();
+    (async()=>{ 
+      const {{session}} = await supabase.auth.getSession(); 
+      if(session) {
+        console.log('🔄 Session found, redirecting...');
+        window.location.href='index.html'; 
+      }
+    })();
   </script>
 </body>
 </html>
