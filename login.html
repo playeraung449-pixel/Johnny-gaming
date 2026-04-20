@@ -83,6 +83,21 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script type="module">
+// 🧪 Debug Test - ခေတ္တထည့်ကြည့်ပါ
+console.log('🔍 Debug Mode Active');
+console.log('Supabase URL:', SUPABASE_URL);
+console.log('Current Page:', window.location.href);
+
+// Test Supabase Connection
+supabase.from('users').select('count', { count: 'exact', head: true })
+  .then(({ error }) => {
+    if (error) {
+      console.error('❌ DB Connection Failed:', error.message);
+      alert('Database Error: ' + error.message);
+    } else {
+      console.log('✅ DB Connected Successfully');
+    }
+  });
     // 🔧 Supabase & Telegram Init
     const SUPABASE_URL = 'https://srskleoalylsjjawwpov.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNyc2tsZW9hbHlsc2pqYXd3cG92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0MjkyNjUsImV4cCI6MjA5MjAwNTI2NX0.6oqB07R_MPq0rJWCdwtU0gQt3hQHRGO5wmbCGmVW1Ws';
